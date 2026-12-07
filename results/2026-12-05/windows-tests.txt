@@ -1,0 +1,5 @@
+Python 3.12.14
+g++ (Rev5, Built by MSYS2 project) 15.1.0
+No broken requirements found.
+.....................................                                    [100%]
+37 passed in 3.36s

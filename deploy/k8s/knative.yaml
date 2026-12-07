@@ -1,0 +1,35 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: alert-faas
+  namespace: vibration
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/min-scale: '0'
+        autoscaling.knative.dev/max-scale: '10'
+    spec:
+      containers:
+      - name: alert
+        image: vibcloud:0.1.0
+        env: []
+        command:
+        - uvicorn
+        - vibcloud.alert:app
+        - --host
+        - 0.0.0.0
+        - --port
+        - '8080'
+        envFrom:
+        - secretRef:
+            name: vibration-secrets
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        ports:
+        - containerPort: 8080

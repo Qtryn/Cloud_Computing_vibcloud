@@ -1,0 +1,2 @@
+Standalone source-built MinIO ready. Buckets initialized, 32537-byte event round-trip verified.
+SHA-256 979806ce7383028b9c3b8659b0b5e7046214dbe8b6d98ca444ff0c3bd452cdaf

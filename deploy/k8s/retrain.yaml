@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: ml-workspace, namespace: vibration}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: retrain, namespace: vibration}
+spec:
+  schedule: '0 2 * * *'
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata: {labels: {app: retrain}}
+        spec:
+          restartPolicy: Never
+          containers:
+          - name: train
+            image: vibcloud-ml:0.1.0
+            imagePullPolicy: IfNotPresent
+            command: [/bin/sh, -ec]
+            args: ['v=$(date -u +%Y%m%dT%H%M%SZ); python ml/train.py /workspace/reviewed.npz /workspace/candidates/$v --version $v']
+            resources:
+              requests: {cpu: '1', memory: 1Gi}
+              limits: {cpu: '2', memory: 3Gi}
+            volumeMounts: [{name: workspace, mountPath: /workspace}]
+          volumes: [{name: workspace, persistentVolumeClaim: {claimName: ml-workspace}}]

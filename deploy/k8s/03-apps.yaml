@@ -1,0 +1,335 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bridge
+  namespace: vibration
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bridge
+  template:
+    metadata:
+      labels:
+        app: bridge
+    spec:
+      containers:
+      - name: bridge
+        image: vibcloud:0.1.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MQTT_HOST
+          value: mosquitto
+        - name: KAFKA_BOOTSTRAP
+          value: kafka:9092
+        - name: INFLUX_URL
+          value: http://influxdb:8086
+        - name: MINIO_ENDPOINT
+          value: minio:9000
+        command:
+        - python
+        - -m
+        - vibcloud.bridge
+        envFrom:
+        - secretRef:
+            name: vibration-secrets
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alert
+  namespace: vibration
+spec:
+  selector:
+    app: alert
+  ports:
+  - port: 8080
+    targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert
+  namespace: vibration
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alert
+  template:
+    metadata:
+      labels:
+        app: alert
+    spec:
+      containers:
+      - name: alert
+        image: vibcloud:0.1.0
+        imagePullPolicy: IfNotPresent
+        env: []
+        command:
+        - uvicorn
+        - vibcloud.alert:app
+        - --host
+        - 0.0.0.0
+        - --port
+        - '8080'
+        envFrom:
+        - secretRef:
+            name: vibration-secrets
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: processor
+  namespace: vibration
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: processor
+  template:
+    metadata:
+      labels:
+        app: processor
+    spec:
+      containers:
+      - name: processor
+        image: vibcloud:0.1.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MQTT_HOST
+          value: mosquitto
+        - name: KAFKA_BOOTSTRAP
+          value: kafka:9092
+        - name: INFLUX_URL
+          value: http://influxdb:8086
+        - name: MINIO_ENDPOINT
+          value: minio:9000
+        - name: ALERT_URL
+          value: http://alert:8080/
+        command:
+        - python
+        - -m
+        - vibcloud.processor
+        envFrom:
+        - secretRef:
+            name: vibration-secrets
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: heartbeat
+  namespace: vibration
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: heartbeat
+  template:
+    metadata:
+      labels:
+        app: heartbeat
+    spec:
+      containers:
+      - name: heartbeat
+        image: vibcloud:0.1.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MQTT_HOST
+          value: mosquitto
+        - name: KAFKA_BOOTSTRAP
+          value: kafka:9092
+        - name: INFLUX_URL
+          value: http://influxdb:8086
+        - name: MINIO_ENDPOINT
+          value: minio:9000
+        - name: TOPIC
+          value: vibration-heartbeat
+        - name: GROUP
+          value: vibration-heartbeat-processor
+        command:
+        - python
+        - -m
+        - vibcloud.processor
+        envFrom:
+        - secretRef:
+            name: vibration-secrets
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vib-sim
+  namespace: vibration
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: vib-sim
+  template:
+    metadata:
+      labels:
+        app: vib-sim
+    spec:
+      containers:
+      - name: vib-sim
+        image: vibcloud:0.1.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MQTT_HOST
+          value: mosquitto
+        - name: KAFKA_BOOTSTRAP
+          value: kafka:9092
+        - name: INFLUX_URL
+          value: http://influxdb:8086
+        - name: MINIO_ENDPOINT
+          value: minio:9000
+        - name: ANOMALY_PROB
+          value: '.05'
+        command:
+        - python
+        - -m
+        - vibcloud.simulator
+        envFrom:
+        - secretRef:
+            name: vibration-secrets
+        resources:
+          requests:
+            cpu: 15m
+            memory: 40Mi
+          limits:
+            cpu: 300m
+            memory: 160Mi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-config
+  namespace: vibration
+data:
+  influx.yaml: "apiVersion: 1\ndatasources:\n  - name: InfluxDB\n    uid: vibration-influx\n\
+    \    type: influxdb\n    access: proxy\n    url: http://influxdb:8086\n    jsonData:\
+    \ {version: Flux, organization: vibration, defaultBucket: vibration}\n    secureJsonData:\
+    \ {token: '$INFLUX_TOKEN'}\n    isDefault: true\n"
+  default.yaml: "apiVersion: 1\nproviders:\n  - name: vibration\n    type: file\n\
+    \    options: {path: /var/lib/grafana/dashboards}\n"
+  overview.json: "{\n  \"uid\": \"vibration-overview\",\n  \"title\": \"Vibration\
+    \ monitoring\",\n  \"schemaVersion\": 39,\n  \"version\": 1,\n  \"refresh\": \"\
+    5s\",\n  \"time\": {\n    \"from\": \"now-15m\",\n    \"to\": \"now\"\n  },\n\
+    \  \"panels\": [\n    {\n      \"id\": 1,\n      \"title\": \"Anomaly score by\
+    \ device\",\n      \"type\": \"timeseries\",\n      \"gridPos\": {\n        \"\
+    x\": 0,\n        \"y\": 0,\n        \"w\": 24,\n        \"h\": 8\n      },\n \
+    \     \"datasource\": {\n        \"type\": \"influxdb\",\n        \"uid\": \"\
+    vibration-influx\"\n      },\n      \"targets\": [\n        {\n          \"refId\"\
+    : \"A\",\n          \"query\": \"from(bucket:\\\"vibration\\\") |> range(start:\
+    \ v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn:(r)=>r._measurement==\\\
+    \"vibration\\\" and r._field==\\\"score\\\")\"\n        }\n      ]\n    },\n \
+    \   {\n      \"id\": 2,\n      \"title\": \"Detected events\",\n      \"type\"\
+    : \"timeseries\",\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 8,\n\
+    \        \"w\": 24,\n        \"h\": 8\n      },\n      \"datasource\": {\n   \
+    \     \"type\": \"influxdb\",\n        \"uid\": \"vibration-influx\"\n      },\n\
+    \      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"query\"\
+    : \"from(bucket:\\\"vibration\\\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\
+    \ |> filter(fn:(r)=>r._measurement==\\\"vibration\\\" and r._field==\\\"is_anomaly\\\
+    \" and r.kind==\\\"event\\\") |> aggregateWindow(every: 10s, fn: count, createEmpty:false)\"\
+    \n        }\n      ]\n    },\n    {\n      \"id\": 3,\n      \"title\": \"Last\
+    \ heartbeat / model version\",\n      \"type\": \"table\",\n      \"gridPos\"\
+    : {\n        \"x\": 0,\n        \"y\": 16,\n        \"w\": 24,\n        \"h\"\
+    : 8\n      },\n      \"datasource\": {\n        \"type\": \"influxdb\",\n    \
+    \    \"uid\": \"vibration-influx\"\n      },\n      \"targets\": [\n        {\n\
+    \          \"refId\": \"A\",\n          \"query\": \"from(bucket:\\\"vibration\\\
+    \") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn:(r)=>r._measurement==\\\
+    \"vibration\\\" and r._field==\\\"model_version\\\" and r.kind==\\\"heartbeat\\\
+    \") |> group(columns:[\\\"device_id\\\"]) |> last()\"\n        }\n      ]\n  \
+    \  },\n    {\n      \"id\": 4,\n      \"title\": \"Send to storage latency (ms)\"\
+    ,\n      \"type\": \"timeseries\",\n      \"gridPos\": {\n        \"x\": 0,\n\
+    \        \"y\": 24,\n        \"w\": 24,\n        \"h\": 8\n      },\n      \"\
+    datasource\": {\n        \"type\": \"influxdb\",\n        \"uid\": \"vibration-influx\"\
+    \n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n   \
+    \       \"query\": \"from(bucket:\\\"vibration\\\") |> range(start: v.timeRangeStart,\
+    \ stop: v.timeRangeStop) |> filter(fn:(r)=>r._measurement==\\\"delivery\\\" and\
+    \ r._field==\\\"e2e_ms\\\")\"\n        }\n      ]\n    }\n  ]\n}"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: vibration
+spec:
+  selector:
+    app: grafana
+  ports:
+  - port: 3000
+    targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: vibration
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+      - name: grafana
+        image: grafana/grafana:11.6.1
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: GF_SECURITY_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: vibration-secrets
+              key: GRAFANA_PASSWORD
+        - name: INFLUX_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: vibration-secrets
+              key: INFLUX_TOKEN
+        volumeMounts:
+        - name: config
+          mountPath: /etc/grafana/provisioning/datasources/influx.yaml
+          subPath: influx.yaml
+        - name: config
+          mountPath: /etc/grafana/provisioning/dashboards/default.yaml
+          subPath: default.yaml
+        - name: config
+          mountPath: /var/lib/grafana/dashboards/overview.json
+          subPath: overview.json
+      volumes:
+      - name: config
+        configMap:
+          name: grafana-config

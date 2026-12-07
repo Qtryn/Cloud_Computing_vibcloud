@@ -1,0 +1,10 @@
+library/eclipse-mosquitto:2.0.21 sha256:94f5a3d7deafa59fa3440d227ddad558f59d293c612138de841eec61bfa4d353 linux: 386,amd64,arm,arm64,ppc64le,s390x
+apache/kafka:3.9.1 sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed linux: amd64,arm64
+library/influxdb:2.7.11 sha256:d92a10e9e75aff18eca38ff3a8f0b4a800706a5dd44d1b0ece264af04458525b linux: amd64,arm64
+minio/minio:RELEASE.2025-04-22T22-12-26Z HTTP Error 401: Unauthorized
+library/redis:7.4-alpine sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe linux: 386,amd64,arm,arm64,ppc64le,riscv64,s390x
+grafana/grafana:11.6.1 sha256:52c3e20686b860c6dc1f623811565773cf51eefa378817a4896dfc863c3c82c8 linux: amd64,arm,arm64
+library/python:3.11-slim sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 linux: 386,amd64,arm,arm64,ppc64le,riscv64,s390x
+library/golang:1.26.10-bookworm sha256:5de7c99eb78ca5e515a4c340235d0955ec5964a5071c492c15503d7c267da473 linux: 386,amd64,arm,arm64,ppc64le
+library/debian:bookworm-slim sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e linux: 386,amd64,arm,arm64,ppc64le
+Quay minio/minio:RELEASE.2025-04-22T22-12-26Z with anonymous token: HTTP 401 Unauthorized

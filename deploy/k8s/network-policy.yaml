@@ -1,0 +1,63 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: influxdb-ingress
+  namespace: vibration
+spec:
+  podSelector:
+    matchLabels:
+      app: influxdb
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: processor
+    - podSelector:
+        matchLabels:
+          app: heartbeat
+    - podSelector:
+        matchLabels:
+          app: grafana
+    - podSelector:
+        matchLabels:
+          app: raw
+    ports:
+    - protocol: TCP
+      port: 8086
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minio-ingress
+  namespace: vibration
+spec:
+  podSelector:
+    matchLabels:
+      app: minio
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: processor
+    - podSelector:
+        matchLabels:
+          app: heartbeat
+    - podSelector:
+        matchLabels:
+          app: buckets
+    - podSelector:
+        matchLabels:
+          app: raw
+    - podSelector:
+        matchLabels:
+          app: retrain
+    - podSelector:
+        matchLabels:
+          app: registry
+    ports:
+    - protocol: TCP
+      port: 9000

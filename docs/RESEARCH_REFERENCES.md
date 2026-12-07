@@ -1,0 +1,15 @@
+# Research references
+
+Reviewed on 2026-12-05. Versions in the repository identify planned or tested configurations as indicated in the project status.
+
+| Source | Applied observation |
+| --- | --- |
+| [OhStem PlatformIO configuration](https://wiki.ohstem.vn/orc_bot/arduino_platformio/cau_hinh_project), [vendor board JSON](https://raw.githubusercontent.com/AITT-VN/orc_hub_arduino_examples/main/boards/yolo_uno.json), [vendor Arduino pin definitions](https://github.com/AITT-VN/orc_hub_arduino_examples/blob/main/variants/yolo_uno/pins_arduino.h) | The board example defines ESP32-S3 at 240 MHz, an 8 MB QIO build profile, native USB and GPIO11/12 for default I²C. Capacity and PSRAM on the team's board need direct measurement. |
+| [ESP32-S3-WROOM-1 datasheet v1.8](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf) | Module variants differ in flash and PSRAM. PCB revision and module marking are hardware evidence. |
+| [PlatformIO espressif32 6.10.0](https://github.com/platformio/platform-espressif32/releases/tag/v6.10.0), [pinned platform package constraints](https://raw.githubusercontent.com/platformio/platform-espressif32/v6.10.0/platform.json) | Arduino package constraint is `~3.20017.0` and ESP32-S3 Xtensa compiler is `8.4.0+2021r2-patch5`. |
+| [TDK InvenSense MPU-6000/6050 register map rev. 4.2](https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Register-Map.pdf) | DLPF setting 1, sample-divider 1, and ±4 g establish the nominal signals used by capture. The OhStem MPU6050 URL in the brief did not resolve through browsing. |
+| [Docker Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/) | Readiness dependencies require `service_healthy`; successful one-shot initialization uses `service_completed_successfully`. |
+| [Kubernetes HPA](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), [KEDA Kafka scaler 2.18](https://keda.sh/docs/2.18/scalers/apache-kafka/) | CPU utilization uses CPU requests. Kafka group lag supports comparison and partitions limit useful parallelism. Match scaler release to the cluster before installation. |
+| [Knative Serving 1.24 scale to zero](https://knative.dev/docs/serving/autoscaling/scale-to-zero/) | Measure actual zero replicas and a subsequent request on a deployed revision. |
+| [MinIO source-only security release](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z), [Go archived checksum index](https://go.dev/dl/) | Build the pinned source tag after the anonymous registry lookups returned HTTP 401. Use Go 1.26.10 for this build. |
+| [TensorFlow 2.18.1 package](https://pypi.org/project/tensorflow/2.18.1/), [Google integer quantization](https://developers.google.com/edge/litert/conversion/tensorflow/quantization/post_training_integer_quant), [Espressif TFLM](https://github.com/espressif/esp-tflite-micro) | Use the existing pinned TensorFlow series for host export and INT8 inference. Verify fixed shape, quantization scales and golden output before porting to the ESP-IDF component. |

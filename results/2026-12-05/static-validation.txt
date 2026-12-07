@@ -1,0 +1,2 @@
+Parsed 12 YAML files, 3 JSON files and PlatformIO INI.
+Regenerated Kubernetes manifests match the checked-in YAML structures.

@@ -1,0 +1,9 @@
+go version go1.26.10 linux/amd64
+/var/tmp/vibcloud-minio.KKf5L71Q/bin/minio: go1.26.10
+	path	github.com/minio/minio
+	mod	github.com/minio/minio	v0.0.0-20251015172955-9e49d5e7a648	h1:6TdolSCLSs2nwm8i0PpWDqf9iX2Ty9WQK8wmr7dCnUM=
+	dep	aead.dev/mem	v0.2.0	h1:ufgkESS9+lHV/GUjxgc2ObF43FLZGSemh+W+y27QFMI=
+minio version DEVELOPMENT.GOGET (commit-id=DEVELOPMENT.GOGET)
+Runtime: go1.26.10 linux/amd64
+License: GNU AGPLv3 - https://www.gnu.org/licenses/agpl-3.0.html
+Copyright: 2015-0000 MinIO, Inc.

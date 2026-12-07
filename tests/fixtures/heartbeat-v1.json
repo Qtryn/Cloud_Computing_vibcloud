@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "feature_version": "axis33-v1",
+  "event_id": "fixture-heartbeat-1",
+  "device_id": "test-yolo-01",
+  "kind": "heartbeat",
+  "timestamp_ms": 1796436000000,
+  "model_version": "fixture-v1",
+  "features": [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  ],
+  "anomaly_score": 0,
+  "source": "synthetic",
+  "threshold": 0.5
+}

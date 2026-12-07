@@ -1,0 +1,13 @@
+.git
+.env
+.venv
+.pytest_cache/
+**/__pycache__/
+results
+firmware
+ml
+data
+models
+.venv-ml/
+.pio-core/
+.baseline/

@@ -1,0 +1,16 @@
+# Starter v0.1.0 audit
+
+Audit environment was Windows x64 on 2026-12-05. The supplied directory was an extracted snapshot. `git status --short --branch` reported no repository, so branch, divergence and contributor changes could not be determined. The workspace contained the starter source, four technical Markdown documents and three historical result files. No proposal PDF or seminar slides were present. The historical result files are preserved.
+
+| Area | Finding and impact |
+| --- | --- |
+| Tooling | Git 2.54.0 was on `PATH`. Python 3.12.14, GCC 15.1.0 and PlatformIO Core 6.2.0 were located outside `PATH`. The installed Espressif registry platform was 6.8.1, whereas the starter pinned 6.10.0. Docker, kubectl and Helm were unavailable. `wsl --list --quiet` returned access denied in this session. |
+| Hardware | The only starter target was classic ESP32 with GPIO21/22 and a serial-triggered one-window capture. No serial device appeared in discovery. Sensor range and DLPF were configured, but jitter, dropped frames and real board memory were unverified. |
+| DSP and protocol | Python FFT and C++ DFT implement the same axis-major window contract. Baseline MQTT JSON requires 500×3 raw data for events and raw messages. Firmware did not send these messages. Simulator IDs, source and timestamp behavior are insufficient for synchronized hardware measurements and controlled replay. |
+| Cloud startup | Compose supplies Kafka KRaft, MQTT, InfluxDB, MinIO, Redis, Grafana and HTTP alerting. Only Kafka had a health check. Host ports are loopback-bound. LAN authentication, Compose delivery evidence and image architecture availability were unverified. |
+| Processing | The bridge acknowledges QoS 1 after Kafka delivery. The processor commits after sinks and optional alerting. Deterministic MinIO paths aid replay. Influx series/time collisions, retry/DLQ policy, alert deduplication on partial failure, graceful shutdown and consumer rebalance need further work. |
+| ML and OTA | The starter has PCA simulation, session-based partitioning, INT8 export and basic metric promotion. It lacks enforceable review metadata, physical data, verified TFLM inference, signed artifacts, an activated device slot and rollback evidence. Qualification is window-level, while the deployed policy needs episode-level evaluation. |
+| Kubernetes | Manifests exist for workloads, HPA, KEDA, partial ingress restrictions, Knative and a suspended retraining CronJob. Cluster prerequisites, readiness, persistence, scale-to-zero, fixed/HPA/KEDA comparisons and benchmark throughput were unverified. |
+| Security | Anonymous MQTT is configured for the isolated demo. The starter Kubernetes Service uses NodePort and needs explicit protection before use on a network. Model checksums, explicit secret files and Redis cooldown cover only part of the trust and resilience requirements. |
+
+The pre-change offline simulator validated 12 synthetic cases, with 3 heartbeat messages totaling 3,106 serialized bytes in 60 normal edge windows, and 60 raw messages totaling 1,940,699 serialized bytes in the equivalent normal raw run. These numbers measure JSON payloads in this execution. See [audit run evidence](../results/2026-12-05/README.md).

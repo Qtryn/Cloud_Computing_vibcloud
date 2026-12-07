@@ -1,0 +1,67 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: topics
+  namespace: vibration
+spec:
+  backoffLimit: 8
+  template:
+    metadata:
+      labels:
+        app: topics
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: topics
+        image: apache/kafka:3.9.1
+        imagePullPolicy: IfNotPresent
+        env: []
+        command:
+        - /bin/sh
+        - -ec
+        - until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list;
+          do sleep 3; done; for t in vibration-events vibration-heartbeat vibration-raw
+          vibration-dlq; do /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092
+          --create --if-not-exists --topic "$t" --partitions 12 --replication-factor
+          1 || exit 1; done
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: buckets
+  namespace: vibration
+spec:
+  backoffLimit: 8
+  template:
+    metadata:
+      labels:
+        app: buckets
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: buckets
+        image: vibcloud:0.1.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MQTT_HOST
+          value: mosquitto
+        - name: KAFKA_BOOTSTRAP
+          value: kafka:9092
+        - name: INFLUX_URL
+          value: http://influxdb:8086
+        - name: MINIO_ENDPOINT
+          value: minio:9000
+        command:
+        - python
+        - -m
+        - vibcloud.init_storage
+        envFrom:
+        - secretRef:
+            name: vibration-secrets
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi

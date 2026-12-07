@@ -1,0 +1,98 @@
+[
+  {
+    "scenario": "normal",
+    "mode": "edge",
+    "windows": 60,
+    "events": 0,
+    "messages": 3,
+    "payload_bytes": 3106
+  },
+  {
+    "scenario": "normal",
+    "mode": "raw",
+    "windows": 60,
+    "events": 0,
+    "messages": 60,
+    "payload_bytes": 1940699
+  },
+  {
+    "scenario": "imbalance",
+    "mode": "edge",
+    "windows": 60,
+    "events": 58,
+    "messages": 61,
+    "payload_bytes": 1881915
+  },
+  {
+    "scenario": "imbalance",
+    "mode": "raw",
+    "windows": 60,
+    "events": 0,
+    "messages": 60,
+    "payload_bytes": 1908064
+  },
+  {
+    "scenario": "misalignment",
+    "mode": "edge",
+    "windows": 60,
+    "events": 58,
+    "messages": 61,
+    "payload_bytes": 1889192
+  },
+  {
+    "scenario": "misalignment",
+    "mode": "raw",
+    "windows": 60,
+    "events": 0,
+    "messages": 60,
+    "payload_bytes": 1916913
+  },
+  {
+    "scenario": "looseness",
+    "mode": "edge",
+    "windows": 60,
+    "events": 58,
+    "messages": 61,
+    "payload_bytes": 1666221
+  },
+  {
+    "scenario": "looseness",
+    "mode": "raw",
+    "windows": 60,
+    "events": 0,
+    "messages": 60,
+    "payload_bytes": 1685101
+  },
+  {
+    "scenario": "bearing",
+    "mode": "edge",
+    "windows": 60,
+    "events": 58,
+    "messages": 61,
+    "payload_bytes": 1905637
+  },
+  {
+    "scenario": "bearing",
+    "mode": "raw",
+    "windows": 60,
+    "events": 0,
+    "messages": 60,
+    "payload_bytes": 1933702
+  },
+  {
+    "scenario": "spike",
+    "mode": "edge",
+    "windows": 60,
+    "events": 58,
+    "messages": 61,
+    "payload_bytes": 1911316
+  },
+  {
+    "scenario": "spike",
+    "mode": "raw",
+    "windows": 60,
+    "events": 0,
+    "messages": 60,
+    "payload_bytes": 1939592
+  }
+]
