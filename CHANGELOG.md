@@ -1,5 +1,11 @@
 # Changelog
 
+## CO3143 submission — 2026-12-11
+
+- Integrated the supplied 34-page LaTeX report and PDF, then linked evidence and code in a report traceability matrix.
+- Preserved 18 baseline traces, 36 sensitivity runs and six fixed-capacity controls. Added a cross-platform runner with per-second conservation and a comparison against the archived CSVs.
+- Fixed clean-clone demo startup by generating the seeded sessions locally. Verified the existing Lite artifacts against the regenerated holdout, the Docker Compose demo, and both YOLO UNO builds.
+
 ## Unreleased — 2026-12-11
 
 - Fetched and inspected `origin/thang`. The new commit contains a dashboard simulation and its tests. Recorded the dataset retrieval blocker and the source refs examined.

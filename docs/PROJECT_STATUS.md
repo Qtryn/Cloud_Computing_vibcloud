@@ -26,7 +26,8 @@
 | Kích hoạt và rollback model trên host | UNIT_TESTED | Kiểm tra checksum, schema, self-test, cập nhật slot và rollback trong kho SQLite cục bộ. Các test dùng fixture mô phỏng. |
 | Cloud retraining, registry và OTA thiết bị | BLOCKED | CronJob suspended và script promotion là bước đầu. Cần dữ liệu thật đã review cho promotion. Tải, lưu và kích hoạt model trên thiết bị chưa triển khai. |
 | So sánh edge/cloud và demo tổng hợp | INTEGRATION_TESTED | Có đo payload trên cùng trace PCA và thực nghiệm Compose 10, 50, 100 thiết bị logic. Kết quả và giới hạn đo nằm trong [báo cáo](../reports/final/FINAL_REPORT.md). |
-| Báo cáo phạm vi đã kiểm thử | IMPLEMENTED | Báo cáo tiếng Anh ở [Markdown](../reports/final/FINAL_REPORT.md), [DOCX](../reports/final/FINAL_REPORT.docx) và [PDF](../reports/final/FINAL_REPORT.pdf), với dữ liệu tổng hợp và số đo Compose. |
+| Mô phỏng Fixed/HPA/KEDA | INTEGRATION_TESTED | Tái lập 18 baseline, 36 sensitivity và 6 fixed-capacity; 22 CSV khớp gói báo cáo. [Lệnh và số đo mô phỏng](../experiments/autoscaling/README.md). |
+| Báo cáo CO3143 | IMPLEMENTED | [PDF 34 trang và LaTeX](../reports/final/latex/README.md) là bản nộp. [Báo cáo 8 trang](../reports/final/FINAL_REPORT.pdf) lưu kết quả bàn giao trước đó. Xem [bằng chứng bản nộp](FINAL_VERIFICATION.md). |
 
 ## Việc tiếp theo theo thứ tự
 

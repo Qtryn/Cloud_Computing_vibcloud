@@ -5,7 +5,6 @@
 Start Docker in Linux-container mode. Create `.env` from `.env.example` and leave Telegram credentials empty for dry-run verification. Use the active project environment from the [setup guides](SETUP_WINDOWS.md) and [Linux setup](SETUP_LINUX.md).
 
 ```sh
-python -m scripts.validate_dataset data/synthetic-demo/index.csv --allow-synthetic
 python -m scripts.demo --start --devices 10
 ```
 
@@ -14,7 +13,8 @@ The output shows `Pipeline smoke passed` and separately identifies the two synth
 To retain a workload for comparisons, create a trace, then publish the exact file. Reuse the ledger file and score decisions across trials. Choose a fresh isolated trial environment or clear test state through the lab's approved procedure so previous deliveries do not contaminate completeness results.
 
 ```sh
-python -m scripts.replay_dataset data/synthetic-demo/test-5-holdout.csv --experiment fixed-load --mode event --devices 100 --allow-synthetic --output data/fixed-load.ndjson
+python -m scripts.synthetic_dataset data/replay-fixture
+python -m scripts.replay_dataset data/replay-fixture/test-5-holdout.csv --experiment fixed-load --mode event --devices 100 --allow-synthetic --output data/fixed-load.ndjson
 python -m scripts.replay_dataset --from-trace data/fixed-load.ndjson --experiment runner --publish --speed 12
 ```
 

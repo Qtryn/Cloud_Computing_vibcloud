@@ -1,82 +1,73 @@
-# VibCloud — Cloud-native vibration monitoring
+# VibCloud
 
-Cloud Computing mini-project | Edge AI + event streaming + elasticity + model lifecycle.
+**Cloud-Native Machinery Vibration Monitoring with TinyML and Event-Driven Autoscaling**
 
-See [project status](docs/PROJECT_STATUS.md) for verified gates, [audit findings](docs/AUDIT_REPORT.md) for the starter baseline, and [the implementation plan](docs/IMPLEMENTATION_PLAN.md) for the next gates.
+Cloud Computing (CO3143), Ho Chi Minh City University of Technology. Team members Nguyễn Hiếu, Nguyễn Lê Quang Trực and Nguyễn Quốc Thắng. Supervisor A/Prof. Thoai Nam.
 
-## Start here
+VibCloud streams synthetic machinery-vibration events from logical edge devices through MQTT and Kafka to storage and monitoring. The project evaluates selective edge publication, event reconciliation across independent sinks, and the trade-offs between CPU-based and queue-based scaling.
 
-Follow the [Windows setup](docs/SETUP_WINDOWS.md) or [Linux setup](docs/SETUP_LINUX.md). Run these commands with the project interpreter from the repository root.
+[Final report PDF](reports/final/latex/VibCloud_CO3143_Final_Submission.pdf) · [LaTeX source](reports/final/latex) · [Verification](docs/FINAL_VERIFICATION.md) · [10-minute demo](docs/DEMO_GUIDE.md)
 
-```sh
-python -m vibcloud.cli doctor
-python -m vibcloud.cli test -q
-python -m vibcloud.cli demo offline
+```mermaid
+flowchart LR
+    A[Synthetic devices and edge detection] --> B[Mosquitto MQTT]
+    B --> C[MQTT-to-Kafka bridge]
+    C --> K[Kafka topics]
+    K --> P[Stream processor]
+    P --> I[InfluxDB]
+    P --> M[MinIO]
+    I --> G[Grafana]
+    P --> H[Alert service]
+    H --> R[Redis cooldown]
 ```
 
-### Demo without hardware (simulated UI)
+## Quick start
 
-```sh
-python -m vibcloud.cli demo ui        # opens http://127.0.0.1:8050/ (loopback only)
+Use Python 3.11 or 3.12, Docker with Linux containers and Compose v2, and a C++17 compiler for parity tests.
+
+**Windows PowerShell**
+
+```powershell
+py -3.12 -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+./.venv/Scripts/python.exe -m scripts.demo --start --devices 10
 ```
 
-Needs only numpy, no Docker, broker or board. It runs the real signal → axis33-v1 features → PCA detector code for 1–100 virtual devices, with fault injection, edge vs raw bandwidth, and a modelled Kafka lag / fixed / HPA / KEDA autoscaling view. The pipeline and scaling numbers come from a model (compressed timers, 4 s pod cold start): they are simulated evidence, not measurements.
-
-The demo writes serialized synthetic message sizes to `results/local-offline/`. The simulator uses a shared PCA reconstruction model. TinyML training exports a separate dense autoencoder. See [architecture](docs/ARCHITECTURE.md), [experiments](docs/EXPERIMENTS.md), and [testing](docs/TESTING.md).
-
-For the Colab dataset inventory, reviewed-session validation and holdout evaluation commands, see [dataset audit](docs/DATASET_AUDIT.md) and [reproducibility](docs/REPRODUCIBILITY.md).
-
-The [synthetic demo](docs/DEMO_COMMANDS.md) and [academic report](reports/final/FINAL_REPORT.md) document the verified local deployment and its scope.
-
-## Docker Compose (first cloud integration gate)
-
-Linux/WSL2 with Docker Compose v2. Use a trusted development machine only. Suggested 8 cores / 16 GB RAM; tune after actual resource measurement. `.env` contains secrets; do not commit it. Broker is anonymous and host ports bound to localhost for this isolated prototype. Never expose it to the public Internet.
+**Linux or WSL**
 
 ```sh
-cp .env.example .env
-# edit .env with private credentials
-# start core stack and verify delivery
- python -m vibcloud.cli up
- python -m vibcloud.cli status
- python -m vibcloud.cli smoke
- python -m vibcloud.cli logs -f bridge processor
-# Grafana: http://localhost:3000 (admin / GRAFANA_PASSWORD)
-# MinIO console: http://localhost:9001
- docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --group vibration-processor
-# force controlled persistent synthetic anomalies with a separate one-off device
- docker compose run --rm -e DEVICE_ID=demo-fault -e FORCED_FAULT=imbalance vib-sim
-# Ctrl-C after observing events
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt -r requirements.txt
+test -f .env || cp .env.example .env
+.venv/bin/python -m scripts.demo --start --devices 10
 ```
 
-Telegram is dry-run without credentials. To test phone notification, configure your own bot token/chat ID in `.env` and recreate alert. Never paste credentials into logs. Compose alerts are ordinary HTTP, not serverless. `docker compose --profile raw up -d raw` adds raw-mode consumer; run `docker compose run --rm -e DEVICE_ID=raw-demo -e MODE=raw vib-sim`. Real-device access needs private LAN listener plus broker authentication; the default localhost-only binding will not work from ESP32.
+Open Grafana at `http://localhost:3000` as `admin`, using `GRAFANA_PASSWORD` from your local `.env`. Leave Telegram credentials empty for dry-run. The demo generates its seeded fixture on first use. Development ports bind to loopback. The [demo commands](docs/DEMO_COMMANDS.md) cover verification, higher logical device counts and the offline dashboard.
 
-## Kubernetes (second integration gate)
+## Results and reproduction
 
-k3s on Linux VM or lab server; AWS EKS is an optional later portability target, not claimed deployment. For 100 simulator pods plus services use initial estimate 8 vCPU / 16 GB (or 12–16 vCPU / 32 GB preferred), storage 25+ GiB, inspect `kubectl describe node` allocatable pods and CPU/memory before scaling. If single node cannot fit, add agent node(s) or tune simulator. Single-replica Kafka/DB/storage are demo-grade, not HA. K3s default local-path volumes are node-bound. Install Metrics Server if absent, KEDA via official Helm chart (choose version compatible with cluster), optionally Knative Serving + compatible networking layer. For Knative, push app image to a reachable registry and update image references; local imported image alone may not work for tag resolution.
+| Evidence | Result |
+| --- | --- |
+| Local Docker Compose | Both sinks matched 100, 500 and 1,000 event IDs at 10, 50 and 100 logical devices. [Evidence](reports/final/experiment_results/compose-ledger-verification.ndjson) |
+| Serialized payload | On matched traces, PCA edge publication reduced payload bytes by 99.7% for normal operation and 14.8% for sustained misalignment. [CSV](reports/final/experiment_results/edge-cloud-payload.csv) |
+| Host TinyML | The 5,880-byte INT8 model and the float32 model agreed on all 24 synthetic holdout decisions. Both scored F1 0.923. [Model bundle](models/synthetic-demo) · [Results](reports/final/experiment_results/synthetic-holdout.json) |
+| Queue simulation | 18 baseline, 36 sensitivity and 6 fixed-capacity runs. On the I/O-bound profiles, the lag-based model reduced mean peak backlog from 2,436 to 216 versus one fixed worker. [Methods and tables](experiments/autoscaling/README.md) |
+
+The synthetic dataset contains 6 sessions and 92 one-second, three-axis windows at 500 Hz. Regenerate the sessions and repeat model evaluation with the [reproduction guide](docs/REPRODUCIBILITY.md). To rerun the queue simulation, install its pinned dependencies and run the module:
 
 ```sh
-# explicitly select intended cluster (never run blindly against production)
-export KUBE_CONTEXT=my-lab-context
-kubectl --context "$KUBE_CONTEXT" get nodes
-kubectl --context "$KUBE_CONTEXT" top nodes
-# On a single-node k3s host, build and import application and object-storage images:
-docker build -t vibcloud:0.1.0 .
-docker build -t vibcloud-minio:RELEASE.2025-10-15T17-29-55Z deploy/minio
-docker save vibcloud:0.1.0 vibcloud-minio:RELEASE.2025-10-15T17-29-55Z | sudo k3s ctr images import -
-# multi-node: use registry or import every eligible node
-bash scripts/k8s-up.sh
-kubectl --context "$KUBE_CONTEXT" -n vibration port-forward svc/grafana 3000:3000
-# in another terminal
-bash scripts/scaling-mode.sh hpa
-python scripts/benchmark.py --context "$KUBE_CONTEXT" --mode hpa --run hpa-trial1 --seconds 180
-# drain backlog and reset workload before switching mode
-bash scripts/scaling-mode.sh keda
-python scripts/benchmark.py --context "$KUBE_CONTEXT" --mode keda --run keda-trial1 --seconds 180
-python scripts/analyze_benchmark.py results/keda-trial1
+python -m pip install -r experiments/autoscaling/requirements.txt
+python -m experiments.autoscaling.run_all
 ```
 
-Apply `deploy/k8s/knative.yaml` after checking Serving, networking and image access. Verify routing and observe the pod count reaching zero. Use one scaling controller per run in the `vibration` namespace. MinIO, InfluxDB and MQTT use cluster-internal services. See the [deployment guide](docs/DEPLOYMENT.md) for lab access.
+## Repository map
 
-## ML and edge
+| Path | Contents |
+| --- | --- |
+| [vibcloud](vibcloud), [scripts](scripts) | Streaming services, simulator, replay and demo |
+| [deploy](deploy), [compose.yaml](compose.yaml) | Docker Compose configuration, Grafana and Kubernetes manifests |
+| [firmware](firmware), [ml](ml) | YOLO UNO capture and diagnostics, host evaluation and model tooling |
+| [experiments](experiments), [reports](reports), [results](results) | Queue simulation, final report and measured evidence |
 
-YOLO UNO diagnostic and capture targets use the vendor's GPIO11/12 I²C mapping. Verify the physical board before upload and collect independent reviewable sessions. See [hardware setup](docs/HARDWARE_SETUP.md), [data collection](docs/DATA_COLLECTION.md), and [the ML pipeline](docs/ML_PIPELINE.md).
+For lab deployment, use the [Kubernetes setup](docs/DEPLOYMENT.md) and [exclusive scaling-mode protocol](docs/AUTOSCALING.md). The final report covers EKS/MSK as a reference deployment. Physical YOLO UNO validation is described in the [hardware guide](docs/HARDWARE_SETUP.md).

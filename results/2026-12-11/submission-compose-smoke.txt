@@ -1,0 +1,8 @@
+Clone: a905f33dfdffcbfa942eedc4a88022588a639821
+Docker Engine 29.10.1, Compose 5.8.1, isolated project vibcloud-co3143-verify
+Command: python -m scripts.demo --start --devices 10
+Wrote six synthetic sessions to data\local-synthetic-demo
+InfluxDB persisted event and heartbeat; MinIO persisted samples/smoke-f776f7ac0246/9d13be83b81d4c5784400428f9f52abb.json
+Pipeline smoke passed, including dry-run alert for smoke-f776f7ac0246.
+Published synthetic replay demo-c166502aa9-normal for 10 logical devices.
+Published synthetic replay demo-c166502aa9-misalignment for 10 logical devices.

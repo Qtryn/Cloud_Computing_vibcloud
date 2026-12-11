@@ -1,15 +1,15 @@
-# VibCloud report source
-Build with `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex` (or run pdflatex three times). The HCMUT logo was extracted from the supplied sample report. `data/autoscaling_summary.csv` and individual traces are outputs of the included Python queue simulation (numpy + matplotlib), not Kubernetes runtime measurements. `data/starter_payload.csv` comes from the supplied Starter archive. Later team-reported results are not independently auditable in the supplied archives; see report section on evidence. Update title page with confirmed full team roster before submission.
+# CO3143 submission report
 
-## Final revision
-Course and student details taken from the supplied 25-slide CO3143 seminar. Added AWS deployment mapping, capacity analysis, 36 sensitivity runs, and six fixed-capacity control runs.
+[Final PDF](VibCloud_CO3143_Final_Submission.pdf) · [LaTeX source](main.tex) · [Report-to-code traceability](../../../docs/REPORT_TRACEABILITY.md)
 
-```bash
-python scripts/sensitivity.py
-python scripts/fixed_capacity.py
-latexmk -pdf -interaction=nonstopmode main.tex
+The supplied PDF has 34 pages. The title page, figures, analysis and team roster come from the supplied submission package. The [December eight-page report](../FINAL_REPORT.md) is an earlier verification snapshot.
+
+## Build
+
+From this directory, with TeX Live including Latin Modern, Vietnamese T5 font support, and the required TikZ and LaTeX packages, run:
+
+```sh
+latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 ```
-The sensitivity study is a discrete-time model, not measured Kubernetes execution. The December 11 team-reported metrics are attributed to their source; the later repository/logs were not provided in the available archives.
 
-## Submission reference update
-The three internal proposal/starter/seminar bibliography entries were removed. The project source repository is linked in the report, and archived December results are referenced at commit `1faf88eeb0ec427b45532b7897d4c9034d42dd53`. Simulation results and diagrams are unchanged. The recorded runtime evidence was inspected in GitHub, not rerun in this revision.
+This creates `main.pdf`. The submitted vector figures are in [figures](figures), and the Starter evidence cited in the report is in [data](data). The [autoscaling module](../../../experiments/autoscaling/README.md) holds the original simulation CSVs and the current commands to reproduce them. Use the [repository setup](../../../README.md) for the current code and demo commands. The report distinguishes prior Starter observations, local Compose and host measurements, queue simulation, and the Kubernetes/EKS deployment design.

@@ -1,5 +1,11 @@
 # Git synchronization — 2026-12-11
 
+## Submission integration
+
+The handover merged `origin/thang` through `9fde31079c363425bb66edb64fdb98a0846f6788` and reached `1faf88eeb0ec427b45532b7897d4c9034d42dd53` on GitHub. The submission fetch confirmed this `thang` tip is already an ancestor of `origin/main`. The integration branch `submission/co3143-2026-12-11` was created from that remote main and first preserved the report and simulation files in `701668b`. Use `git ls-remote --heads origin` to inspect current ref values.
+
+## Earlier synchronization notes
+
 The workspace tracks `origin/main` at `5f56d2ca152a1d53a28167959d87e612e9eb384e`. The configured remote is [Qtryn/Cloud_Computing_vibcloud](https://github.com/Qtryn/Cloud_Computing_vibcloud).
 
 `git fetch origin` retrieved `origin/thang` at `1c546df104c8234b01d9450fc0c25e99585d609a` (`simulation`). `git rev-list --left-right --count HEAD...origin/main` returned `0 0`. `git ls-remote --heads --tags origin` listed `main` and `thang` with zero tags. `git ls-remote origin 'refs/pull/*'` returned no refs.
