@@ -1,0 +1,13 @@
+scenario,mode,windows,events,messages,payload_bytes
+normal,edge,60,0,3,3106
+normal,raw,60,0,60,1940699
+imbalance,edge,60,58,61,1881915
+imbalance,raw,60,0,60,1908064
+misalignment,edge,60,58,61,1889192
+misalignment,raw,60,0,60,1916913
+looseness,edge,60,58,61,1666221
+looseness,raw,60,0,60,1685101
+bearing,edge,60,58,61,1905637
+bearing,raw,60,0,60,1933702
+spike,edge,60,58,61,1911316
+spike,raw,60,0,60,1939592
