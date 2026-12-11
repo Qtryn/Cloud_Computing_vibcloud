@@ -1,0 +1,6 @@
+CPU-bound Fixed {'arrivals': 6040.33, 'completed': 6040.33, 'remaining': 0.0, 'peak_lag': 2436.0, 'lag_area': 742936.33, 'pod_seconds': 1200.0, 'peak_ready': 1.0, 'p95_completion_s': 287.33, 'drain_s': 171.67}
+CPU-bound CPU-HPA {'arrivals': 6040.33, 'completed': 6040.33, 'remaining': 0.0, 'peak_lag': 55.33, 'lag_area': 1001.67, 'pod_seconds': 2476.67, 'peak_ready': 6.0, 'p95_completion_s': 2.33, 'drain_s': 0.0}
+CPU-bound Lag-based {'arrivals': 6040.33, 'completed': 6040.33, 'remaining': 0.0, 'peak_lag': 216.0, 'lag_area': 9096.33, 'pod_seconds': 1901.67, 'peak_ready': 6.0, 'p95_completion_s': 8.67, 'drain_s': 0.0}
+IO-bound Fixed {'arrivals': 6040.33, 'completed': 6040.33, 'remaining': 0.0, 'peak_lag': 2436.0, 'lag_area': 742936.33, 'pod_seconds': 1200.0, 'peak_ready': 1.0, 'p95_completion_s': 287.33, 'drain_s': 171.67}
+IO-bound CPU-HPA {'arrivals': 6040.33, 'completed': 6040.33, 'remaining': 0.0, 'peak_lag': 2436.0, 'lag_area': 742936.33, 'pod_seconds': 1200.0, 'peak_ready': 1.0, 'p95_completion_s': 287.33, 'drain_s': 171.67}
+IO-bound Lag-based {'arrivals': 6040.33, 'completed': 6040.33, 'remaining': 0.0, 'peak_lag': 216.0, 'lag_area': 9096.33, 'pod_seconds': 1901.67, 'peak_ready': 6.0, 'p95_completion_s': 8.67, 'drain_s': 0.0}

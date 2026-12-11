@@ -1,0 +1,545 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,headheight=32pt,headsep=10pt,footskip=24pt]{geometry}
+\usepackage[T5,T1]{fontenc}
+\usepackage{lmodern,microtype,graphicx,booktabs,tabularx,array,longtable,amsmath,amssymb,caption,float,xcolor,fancyhdr,hyperref,listings,tikz,enumitem,multirow}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\definecolor{navy}{HTML}{17466D}\definecolor{teal}{HTML}{18766B}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=navy,urlcolor=navy,pdftitle={VibCloud: Cloud-Native Machinery Vibration Monitoring},pdfauthor={Nguyen Hieu; Nguyen Le Quang Truc; Nguyen Quoc Thang}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[R]{\small\begin{tabular}{r@{\hspace{7pt}}l}Ho Chi Minh City University of Technology & \raisebox{-9pt}[0pt][0pt]{\includegraphics[height=25pt]{figures/hcmut.png}}\\ Faculty of Computer Science and Engineering &\end{tabular}}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0.4pt}
+\numberwithin{equation}{section}\counterwithin{figure}{section}\counterwithin{table}{section}
+\captionsetup{font=small,labelfont=bf,justification=centering}
+\renewcommand{\arraystretch}{1.16}
+\setlength{\arrayrulewidth}{0.55pt}
+\renewcommand{\toprule}{\hline}
+\renewcommand{\midrule}{\hline}
+\renewcommand{\bottomrule}{\hline}
+
+\setlength{\parindent}{1.3em}\setlength{\parskip}{3pt}\renewcommand{\arraystretch}{1.17}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,rulecolor=\color{black!30},columns=fullflexible,keepspaces=true,showstringspaces=false}
+\newcommand{\fig}[3]{\begin{figure}[H]\centering\includegraphics[width=#1\linewidth]{figures/#2.pdf}\caption{#3}\end{figure}}
+\newcommand{\evidence}[1]{\textit{Evidence basis: #1.}}
+\begin{document}
+\begin{titlepage}\centering
+{\large\bfseries VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY\\[3pt] HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY\\[3pt] FACULTY OF COMPUTER SCIENCE AND ENGINEERING\par}
+\vspace{16mm}\includegraphics[width=34mm]{figures/hcmut.png}\par\vspace{12mm}
+{\Large Cloud Computing\par}\vspace{4mm}{\large\bfseries MINI-PROJECT REPORT\par}
+\vspace{12mm}\rule{.94\textwidth}{.7pt}\vspace{5mm}
+{\huge\bfseries VibCloud\par}\vspace{3mm}
+{\LARGE Cloud-Native Machinery Vibration Monitoring with TinyML and Event-Driven Autoscaling\par}
+\vspace{5mm}\rule{.94\textwidth}{.7pt}\vspace{10mm}
+\begin{tabular}{rl}
+Course: & Cloud Computing (CO3143)\\[4pt]
+Supervisor: & A/Prof. Thoai Nam\\[4pt]
+Students: & {\fontencoding{T5}\selectfont Nguyễn Hiếu} -- 2352327\\[3pt]
+& {\fontencoding{T5}\selectfont Nguyễn Lê Quang Trực} -- 2453347\\[3pt]
+& {\fontencoding{T5}\selectfont Nguyễn Quốc Thắng} -- 2353122
+\end{tabular}
+\vfill{\large HO CHI MINH CITY, DECEMBER 2026\par}
+\end{titlepage}
+\setcounter{page}{2}
+\section*{Abstract}\addcontentsline{toc}{section}{Abstract}
+VibCloud investigates the integration of lightweight anomaly detection, asynchronous event streaming and elastic cloud processing for machinery vibration monitoring. Instead of continuously uploading three-axis acceleration measurements, an edge-oriented producer extracts compact time- and frequency-domain features, evaluates a reconstruction-based anomaly score and publishes selected events and periodic heartbeats. A containerized pipeline routes MQTT messages through Apache Kafka to independent consumers, stores telemetry in InfluxDB and raw samples in S3-compatible object storage, and exposes operational information through Grafana. The project additionally specifies Kubernetes orchestration, CPU-based Horizontal Pod Autoscaling (HPA), Kafka-lag-based scaling with KEDA and a serverless alerting and model-lifecycle extension.
+
+The evaluation intentionally uses synthetic vibration inputs so the cloud stack can be stressed at repeatable scale before physical deployment. In the December development run, six simulation sessions produced 92 windows; a 24-window holdout produced identical Float32 and INT8 predictions with an F1-score of 0.923. The Compose workload tests matched 100, 500 and 1,000 event identifiers for 10, 50 and 100 logical devices, respectively. Serialized-payload reduction was 99.7\% for a normal trace and 14.8\% for a misalignment trace. The supplied Starter source was independently re-tested for this report: 15 tests passed and its offline payload experiment was reproduced. A reproducible discrete-time queue simulation compares fixed workers, CPU-metric scaling and lag-metric scaling under identical arrival traces (18 base runs), with 36 supplementary sensitivity runs and six fixed-capacity control runs. This gives a controlled basis for analyzing backlog-aware scaling before the next phase of physical YOLO UNO and machinery experiments.
+
+The findings support the use of event-driven architectures to decouple ingestion and processing, and illustrate the trade-off between service responsiveness and resource consumption. The experimental scope is deliberately simulation-centered and local-cloud oriented; actual Kubernetes performance, physical sensor performance and production high availability are outside the verified scope.
+
+\noindent\textbf{Keywords:} Cloud computing, Kubernetes, Kafka, MQTT, HPA, KEDA, edge computing, TinyML, anomaly detection, event-driven architecture.
+\clearpage
+\tableofcontents\clearpage\listoffigures\clearpage\listoftables\clearpage
+\section{Introduction and project scope}
+\subsection{Problem statement}
+Machine monitoring systems continuously generate high-rate observations even when a machine is operating normally. If every device uploads every sample, network and cloud ingestion costs grow approximately in proportion to device count, sample rate and payload size. An alternative is to perform lightweight processing near the source and send selected events. This changes the cloud workload: most normal intervals are quiet, whereas correlated anomalies or bursts can generate many events within a short period. A fixed set of processing workers may become insufficient during bursts, even if its average utilization is low.
+
+VibCloud treats this as a cloud resource-management and distributed-processing problem. The edge component supplies realistic structured events, while the cloud system must ingest, buffer, process, store and expose them without coupling a device directly to the availability of every downstream service. Event streaming creates an observable backlog; the cloud controller can use that backlog or resource metrics to adjust processing capacity. The research extends the group's 25-slide seminar, \emph{Autoscaling Event-Driven Workloads on Kubernetes: Understanding HPA and KEDA on Amazon EKS}, from conceptual mechanisms to an implemented container pipeline and controlled quantitative models. In particular, slides 4, 10, 17--21 and 23 motivate queue growth, replica recommendations, offset lag, partition constraints and the managed-cloud deployment mapping. The seminar's numerical examples are explanatory rather than experimental; they are not pooled with project results.
+\subsection{Objectives and research questions}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{1.0cm}|Y|Y|}\toprule ID & Research question & Evaluation approach\\\midrule
+RQ1 & Can a containerized event pipeline process synthetic vibration events end to end? & Compose integration, event-ID reconciliation, failure checks.\\\hline
+RQ2 & How does edge-oriented filtering change the traffic sent to the cloud? & Same-trace serialized-payload comparison.\\\hline
+RQ3 & How do CPU utilization and consumer lag differ as scaling signals? & Controlled FIFO queue simulation and Kubernetes deployment design.\\\hline
+RQ4 & Can compact model artifacts preserve anomaly decisions after quantization? & Reported synthetic holdout comparison; source-level deployment analysis.\\\hline
+RQ5 & What reliability, storage and operational trade-offs follow from the architecture? & Code inspection, restart/DLQ observations and limitation analysis.\\\bottomrule\end{tabularx}\caption{Research questions and evaluation methods.}\end{table}
+\subsection{Scope and contributions}
+The initial proposal establishes the edge/cloud split and lifecycle objectives. The project emphasizes containerization, virtual networking, data streaming, storage, elasticity and orchestration. The synthetic signal generator acts as a controlled IoT workload source; a physical sensor is not required for the reported experiments. The core deliverable is a reproducible local cloud pipeline, together with a deployment architecture and quantitative scaling study. The embedded target remains YOLO UNO (ESP32-S3) as a prospective execution platform. Physical sensing, embedded TFLite Micro inference and model-only OTA are not prerequisites for the simulation-centered evaluation and are not reported as validated results.
+
+\subsection{Relationship to Cloud Computing course topics}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{3.2cm}|Y|Y|}\toprule Topic & Project mechanism & Evidence or discussion\\\midrule
+Containers & Docker images and Compose services & Local service integration reported by team.\\\hline
+Orchestration & Deployment, StatefulSet, Job, CronJob & Starter manifests; deployment design.\\\hline
+Virtual networking & Service DNS, internal networks, ingress policies & Source configuration and trust boundaries.\\\hline
+Cloud storage & InfluxDB, object storage, persistent volumes & Reported event reconciliation and storage design.\\\hline
+Elasticity & CPU-HPA and lag-based scaling & Controller configuration and new simulation.\\\hline
+Serverless & HTTP alert function and Knative extension & Dry-run path reported; scale-to-zero design.\\\hline
+Data streaming & MQTT, Kafka topics, offsets and groups & Source implementation, DLQ and restart observations.\\\bottomrule\end{tabularx}\caption{Alignment between project mechanisms and Cloud Computing topics.}\end{table}
+\section{Technical background and design rationale}
+\subsection{Edge--cloud division of computation}
+Let $f_s$ be the sampling frequency, $d$ the number of axes and $b$ the bytes per scalar value. For $D$ devices, the ideal packed raw data rate before application and transport overhead is
+\begin{equation} R_{\mathrm{raw}}=D f_s d b.\end{equation}
+At 500 Hz, three axes and a hypothetical 16-bit representation, one device generates 3,000 bytes per second, or 300,000 bytes per second for 100 devices. This is a calculated lower-level representation, not a measured MQTT rate; the implemented JSON encoding is substantially larger. Event filtering reduces the average transmission rate when normal intervals dominate, but the benefit depends on abnormal-window frequency and whether raw windows accompany events. It does not eliminate the need for local inference, heartbeat or cloud capacity during fault storms.
+\subsection{Publish--subscribe and event streaming}
+MQTT is suitable for lightweight device-to-broker communication. Its QoS levels concern message delivery between protocol endpoints; QoS 1 permits repeated delivery and is not an end-to-end exactly-once guarantee \cite{mqtt}. Kafka provides an append-oriented partitioned log, consumer-group parallelism and committed offsets. Kafka acts as a durable buffering layer within its configured retention and replication assumptions. Separating the ingress broker from downstream consumers means storage outages need not immediately stop the event source, provided queues, retention and disk capacity are sufficient.
+
+A consumer group tracks progress by partition. Let $e_p$ denote an end offset and $c_p$ the committed group offset for partition $p$. A common lag metric is
+\begin{equation} L=\sum_{p=1}^{P}\max(0,e_p-c_p).\end{equation}
+This is an offset-distance metric, not always the exact number of unfinished application operations. With a conventional group assignment, each partition is assigned to at most one consumer at a time; useful consumer parallelism therefore depends on partition count and balance \cite{kafka,keda}. Retention, record compaction, transactions and commit policies affect how the metric should be interpreted.
+\subsection{Cloud elasticity and queue dynamics}
+Elasticity is the ability to adapt allocated resources as workload demand changes. Horizontal scaling increases the number of worker replicas; vertical scaling changes resource allocations of individual instances. For an idealized processor of service rate $\mu$ events per second per ready replica and arrival rate $\lambda(t)$, backlog evolves as
+\begin{equation} B(t+\Delta t)=\max\{0,B(t)+A(t)-C(t)\},\quad C(t)\leq \mu n(t)\Delta t.\end{equation}
+If $\lambda>n\mu$, backlog accumulates. A stable system must eventually provision sufficient effective service capacity or apply admission control. Increasing replicas is beneficial only if the work is parallelizable and the shared sinks can sustain additional requests. Under partition constraints, the effective worker count is at most $\min(n,P)$ in the simplified balanced-assignment model.
+
+\subsection{HPA feedback control}
+Kubernetes HPA observes metrics and adjusts a scalable target, typically a Deployment \cite{hpa}. A simplified replica recommendation is
+\begin{equation} n^*=\left\lceil n\frac{m_{\mathrm{current}}}{m_{\mathrm{target}}}\right\rceil.\end{equation}
+For CPU utilization, the denominator is the configured utilization target relative to the pod's CPU resource request. Actual HPA behavior includes tolerance, missing or not-ready pod metrics, rate limits, stabilization and replica bounds. A target of 60\% and a request of 100m corresponds to 60m CPU usage per pod under the simplified utilization definition. A pod that spends much of its time waiting for I/O may have low CPU utilization even while its queue grows. HPA itself is not restricted to CPU: custom and external metrics are also supported.
+\subsection{KEDA and event-driven scaling}
+KEDA supplies metrics from external event sources and works with HPA for active workloads. For a Kafka lag target $L_{\mathrm{target}}$ per replica, an idealized recommendation is
+\begin{equation} n^*=\min\left(n_{\max},P,\max\left(n_{\min},\left\lceil L/L_{\mathrm{target}}\right\rceil\right)\right).\end{equation}
+The partition cap shown assumes the conventional scaler configuration with idle consumers disabled. KEDA can also support activation and scale-to-zero where configured; the comparative study here uses a minimum of one replica for fairness. CPU-HPA and KEDA-generated HPA must not independently manage the same Deployment at the same time. Choosing a lag target too low can increase scaling churn, while choosing it too high can tolerate larger delays.
+
+\subsection{Capacity planning and seminar-to-project translation}
+The seminar's backlog example considers an arrival rate of 300 events/s and a worker capacity of 100 events/s. With one worker and zero initial backlog, 30 seconds of overload produces 6,000 pending events. Three ideal workers can match the incoming rate but cannot drain existing work; four workers provide 100 events/s of surplus capacity. This motivates an explicit drainage objective rather than merely matching steady-state demand. For a backlog $B$ and desired drainage time $T_d$, an idealized sizing rule is
+\begin{equation}
+n_{\mathrm{req}}=\left\lceil\frac{\lambda+B/T_d}{\mu}\right\rceil .
+\end{equation}
+The rule presumes homogeneous workers, constant incoming rate and sufficient partition and downstream capacity. In a real deployment, effective capacity is bounded by the slowest stage. One useful upper-bound model is
+\begin{equation}
+C_{\mathrm{eff}}\leq\min\{\mu\min(n,P),C_{\mathrm{broker}},C_{\mathrm{sink}},C_{\mathrm{network}}\},
+\end{equation}
+where capacities are expressed in events/s for a given payload mix. A larger consumer group cannot correct a saturated shared database merely by adding pods. Such a bottleneck must be isolated through per-stage metrics and load tests.
+
+Slide 21 of the seminar provides another illustrative example: two replicas, CPU utilization of 40\%, a CPU target of 50\%, total lag of 1,200 and a lag target of 300. The simplified CPU recommendation is $\lceil2(40/50)\rceil=2$, whereas the lag recommendation is $\lceil1200/300\rceil=4$. With six partitions the latter is feasible under balanced assignments. These numbers explain the mechanism, not the configuration of the project simulation (60\% CPU target and 30 events per replica). In the project model, the mean peak offered arrival rate is 20 events/s at 100 logical devices, and a ready worker has an assumed capacity of 8 events/s. Consequently, two workers cannot sustain that mean peak rate, while three can in the idealized model. This difference motivates the effective-replica-cap sensitivity study in the results.
+
+\subsection{Storage and serverless mechanisms}
+InfluxDB is used for timestamped numerical measurements; MinIO stores larger raw windows and model artifacts as objects. This separation avoids forcing waveform blobs into time-series queries. Grafana reads stored measurements to visualize trends. Redis provides short-lived state for alert suppression. Knative Serving offers an HTTP service abstraction with autoscaling, including scale-to-zero when supported and configured \cite{knative}; the current Compose prototype keeps the alert container continuously available, while Knative remains the intended cloud deployment path for this behavior.
+\section{System architecture and design}
+\subsection{Overall architecture}
+Figure~\ref{fig:arch} separates the implemented Starter service topology from the orchestration extension. The synthetic producer exercises the same data contract as an embedded producer; this allows large-scale cloud evaluation first, while YOLO UNO integration and physical sensing are reserved for the next validation stage.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Latex,font=\small,
+  svc/.style={draw=navy,fill=navy!5,rounded corners=2pt,align=center,
+    text width=30mm,inner xsep=2mm,inner ysep=2mm,minimum height=12mm},
+  ext/.style={svc,draw=teal,fill=teal!6},
+  data/.style={->,line width=.55pt,draw=navy},
+  control/.style={->,dashed,line width=.6pt,draw=teal}]
+% A three-column grid, with dedicated corridors between each tier.
+\node[svc] (sim) at (0,0) {\textbf{Virtual devices}\\Edge / raw modes};
+\node[svc] (mqtt) at (5.3,0) {\textbf{Mosquitto}\\MQTT ingress};
+\node[svc] (bridge) at (10.6,0) {\textbf{Python bridge}\\Validate / route};
+\node[svc] (kafka) at (5.3,-2.05) {\textbf{Apache Kafka}\\Partitioned topics};
+\node[svc] (hb) at (0,-4.2) {\textbf{Heartbeat / raw}\\Consumer paths};
+\node[svc] (proc) at (5.3,-4.2) {\textbf{Event processor}\\Consumer group};
+\node[ext] (scale) at (10.6,-4.2) {\textbf{HPA / KEDA}\\Replica control};
+\node[svc] (db) at (0,-6.65) {\textbf{InfluxDB}\\Time-series data};
+\node[svc] (obj) at (5.3,-6.65) {\textbf{MinIO}\\Raw data / models};
+\node[svc] (alert) at (10.6,-6.65) {\textbf{Alert service}\\Redis cooldown};
+\node[svc] (graf) at (0,-8.65) {\textbf{Grafana}\\Monitoring};
+\node[ext] (train) at (5.3,-8.65) {\textbf{Retraining}\\Model registry};
+% Ingestion and Kafka distribution.
+\draw[data] (sim.east) -- (mqtt.west);
+\draw[data] (mqtt.east) -- (bridge.west);
+\draw[data] (bridge.south) |- (kafka.east);
+\coordinate (split) at (5.3,-3.1);
+\draw[data] (kafka.south) -- (proc.north);
+\draw[data] (split) -| (hb.north);
+\fill[navy] (split) circle (1.3pt);
+% Independent telemetry route and event-processing fan-out.
+\draw[data] (hb.south) -- (db.north);
+\coordinate (fan) at (5.3,-5.4);
+\draw[data] (proc.south) -- (obj.north);
+\draw[data] (fan) -- (2.65,-5.4) |- (db.east);
+\draw[data] (fan) -| (alert.north);
+\fill[navy] (fan) circle (1.3pt);
+\draw[data] (db.south) -- (graf.north);
+% Extension control uses a separate, unobstructed horizontal corridor.
+\draw[control] (scale.west) -- (proc.east);
+\draw[control] (obj.south) -- (train.north);
+\end{tikzpicture}
+\caption{VibCloud service topology. Solid arrows show the data-processing paths; dashed arrows identify orchestration and model-lifecycle extensions.}\label{fig:arch}
+\end{figure}
+\subsection{Functional and non-functional requirements}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{1.2cm}|Y|Y|}\toprule ID & Requirement & Design response\\\midrule F1 & Accept synthetic event and heartbeat messages & MQTT topics with schema and source tags.\\\hline F2 & Buffer and distribute processing & Kafka partitions and consumer groups.\\\hline F3 & Store data and visualize telemetry & InfluxDB, MinIO and Grafana.\\\hline F4 & Route malformed input safely & Validation and dead-letter topic.\\\hline F5 & Compare traffic and scaling strategies & Payload replay and reproducible queue study.\\\hline F6 & Support alerting & HTTP function with Redis cooldown.\\\hline N1 & Reproducibility across operating systems & Container configuration and deterministic tests.\\\hline N2 & Recovery and consistency & Persisted storage, explicit acknowledgments and offset commits.\\\hline N3 & Resource efficiency & Selective publishing; bounded replica recommendations.\\\hline N4 & Traceability & Stable event IDs, feature schema and model metadata.\\\bottomrule\end{tabularx}\caption{Requirements and architectural responses.}\end{table}
+\subsection{Component responsibilities and source mapping}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{2.6cm}|Y|Y|}\toprule Component & Responsibility & Starter source\\\midrule
+Signal source & Generate deterministic synthetic windows, run reference inference and publish. & \path{vibcloud/simulator.py}, \path{vibcloud/core.py}\\\hline
+Schema & Validate message identities, dimensions and finite values. & \path{vibcloud/contracts.py}\\\hline
+Ingress bridge & Subscribe MQTT, validate, route to Kafka, acknowledge. & \path{vibcloud/bridge.py}\\\hline
+Processor & Consume, store samples and points, invoke alert, commit. & \path{vibcloud/processor.py}\\\hline
+Alert service & Validate event, apply cooldown and notify/dry-run. & \path{vibcloud/alert.py}\\\hline
+Training & Extract features, train AE, export quantized model. & \path{ml/train.py}\\\hline
+Model gate & Compare candidate metrics, publish registry and OTA metadata. & \path{ml/promote.py}\\\hline
+Deployment & Local containers, cluster workload and scaling definitions. & \path{compose.yaml}, \path{deploy/k8s/}\\\bottomrule\end{tabularx}\caption{Component responsibilities and implementation locations in the supplied archive.}\end{table}
+\subsection{Data contract and lifecycle}
+The versioned envelope is a JSON object carrying identity, timestamp, features, model and anomaly information. Keeping this schema common to the synthetic producer and consumers prevents each service from inventing incompatible feature layouts. The Starter code validates a 33-element feature vector, nonnegative finite anomaly score, a positive integer timestamp and a restricted ASCII identifier format. Raw or event messages require 500 rows of three finite acceleration values; heartbeats must omit the raw window.
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{4.0cm}|Y|}\toprule Field & Meaning\\\midrule
+\texttt{schema\_version} & Envelope version; Starter accepts 1.\\\hline
+\texttt{feature\_version} & Feature contract, \texttt{axis33-v1}.\\\hline
+\texttt{event\_id}, \texttt{device\_id} & Unique event identity and producer identity.\\\hline
+\texttt{kind}, \texttt{timestamp\_ms} & Event/heartbeat/raw and UTC epoch milliseconds.\\\hline
+\texttt{model\_version}, \texttt{anomaly\_score} & Model identification and reconstruction score.\\\hline
+\texttt{features}, \texttt{raw} & 33 features; optional/required 500-by-3 window according to kind.\\\hline
+\texttt{source}, \texttt{scenario} & Synthetic provenance and generated condition; not predicted fault type.\\\bottomrule\end{tabularx}\caption{Message fields and semantics in the Starter contract.}\end{table}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{4.7cm}|Y|}\toprule MQTT topic pattern & Kafka destination and function\\\midrule
+\path{vibration/<device_id>/event} & \texttt{vibration-events}: selected anomaly windows.\\\hline
+\path{vibration/<device_id>/heartbeat} & \texttt{vibration-heartbeat}: periodic status and model version.\\\hline
+\path{vibration/<device_id>/raw} & \texttt{vibration-raw}: cloud inference baseline.\\\hline
+Invalid envelope / topic mismatch & \texttt{vibration-dlq}: diagnostic quarantine.\\\hline
+\path{vibration/<device_id>/ota} & Downlink model notification; not a normal ingress topic.\\\bottomrule\end{tabularx}\caption{MQTT topic routing and event-stream separation.}\end{table}
+\subsection{Reliability and acknowledgment boundaries}
+A successful MQTT publication, successful Kafka write, successful database write and confirmed application notification are different milestones. Figure~\ref{fig:seq} shows the Starter's intended processing order. The bridge uses manual MQTT acknowledgments and waits for Kafka delivery confirmation. The event consumer disables automatic offset commits and commits synchronously after required sink operations, including the alert request when enabled. If the process exits between a successful sink write and offset commit, the record can be consumed again. Stable identifiers and deterministic object keys support idempotent storage, but a distributed transaction spanning both sinks and notification is not implemented.
+\begin{figure}[H]\centering\begin{tikzpicture}[>=Latex,font=\small,x=3.1cm,y=.8cm]
+\foreach \x/\s in {0/MQTT broker,1/Bridge,2/Kafka,3/Processor,4/Storage\\/ alert}{\node[draw,rounded corners,fill=navy!6,minimum width=2.35cm,minimum height=8mm,align=center] at (\x,0){\s};\draw[densely dotted,gray] (\x,-.45)--(\x,-8.45);}
+\draw[->] (0,-1)--node[above,font=\scriptsize]{Deliver QoS 1} (1,-1);
+\draw[->] (1,-2)--node[above,font=\scriptsize]{Validated record} (2,-2);
+\draw[->,dashed] (2,-3)--node[above,font=\scriptsize]{Delivery OK} (1,-3);
+\draw[->,dashed] (1,-4)--node[above,font=\scriptsize]{Subscriber ACK} (0,-4);
+\draw[->] (2,-5)--node[above,font=\scriptsize]{Poll record} (3,-5);
+\draw[->] (3,-6)--node[above,font=\scriptsize]{Write / invoke} (4,-6);
+\draw[->,dashed] (4,-7)--node[above,font=\scriptsize]{Success} (3,-7);
+\draw[->] (3,-8)--node[above,font=\scriptsize]{Commit offset} (2,-8);
+\end{tikzpicture}\caption{Acknowledgment and persistence boundaries from broker delivery onward. The separate device-to-broker acknowledgment is omitted for clarity.}\label{fig:seq}\end{figure}
+\section{Synthetic workload and TinyML pipeline}
+\subsection{Synthetic vibration source}
+To support scalable cloud experiments, the current project models rotating machinery using controlled synthetic signals before moving to larger physical trials. For axis $j$ a baseline can be expressed as
+\begin{equation} x_j(t)=A_j\sin(2\pi f_rt+\phi_j)+H_j\sin(4\pi f_rt+\phi_j)+\epsilon_j(t),\end{equation}
+where $f_r$ is the rotational frequency and $\epsilon_j$ is additive noise. The Starter uses $f_r=20$ Hz, randomized amplitude and phase, and a second harmonic. Imbalance adds energy at the fundamental; misalignment adds second- and third-harmonic components. Additional Starter patterns include clipped harmonics (looseness), damped impact trains (bearing-like) and isolated spikes. These signatures are controlled approximations chosen to exercise anomaly detection and cloud-processing behavior consistently. The later project summary lists only normal, imbalance and misalignment in the model dataset, while broader physical validation with YOLO UNO and machinery is a planned next step.
+\fig{1}{signals}{Representative synthetic windows regenerated from the supplied Starter generator (seed 42, X axis). Right panels show Hann-window FFT magnitudes; these plots illustrate the Starter generator behavior used to build the synthetic cloud workload.}
+\subsection{Sampling and feature representation}
+A one-second window at 500 Hz contains 500 three-axis time points or 1,500 scalar acceleration values. The Nyquist limit is 250 Hz. The Starter extracts per-axis RMS, absolute peak and crest factor after DC removal, then eight spectral energies using a Hann window. For $N=500$ and centered sequence $y_i$,
+\begin{align} \mathrm{RMS}&=\sqrt{\frac{1}{N}\sum_{i=0}^{N-1}y_i^2}, & \mathrm{Peak}&=\max_i|y_i|,\\
+\mathrm{CF}&=\frac{\mathrm{Peak}}{\max(\mathrm{RMS},\epsilon)}.\end{align}
+A one-sided FFT power estimate is normalized by $N\sum w_i^2$, doubling interior positive-frequency bins. Band energies are summed over the intervals defined by edges $0$, $10$, $25$, $50$, $75$, $100$, $150$, $200$ and $251$ Hz; the last edge is exclusive and includes the 250 Hz bin. This gives $3(3+8)=33$ features ordered axis by axis. Training and inference must preserve units, ordering, window function and normalization to avoid silent feature mismatch.
+\subsection{Reconstruction-based anomaly detection}
+The Starter includes a PCA reference model for simulation and a separate TensorFlow dense autoencoder training script. It is important not to conflate these two implementations. The reference simulator fits its normal-only PCA basis and threshold deterministically and can generate workload without a TensorFlow dependency. The proposed dense model maps 33 normalized features to 16 hidden units, eight latent units, 16 decoder units and 33 outputs. For fully connected layers with biases, this topology has 1,385 trainable parameters.
+\begin{equation} z_i=\frac{f_i-\mu_i}{\max(\sigma_i,\epsilon)},\qquad s=\frac{1}{33}\sum_{i=1}^{33}(z_i-\hat z_i)^2.\end{equation}
+The Starter selects the initial threshold as the 99th percentile of normal calibration scores. A sequence of three consecutive above-threshold windows is required by its event rule. This reduces sensitivity to isolated disturbances but can miss short transient anomalies and introduces an observation delay of multiple windows. Anomaly detection is binary; the generated scenario label should not be described as a predicted mechanical-fault class.
+\subsection{Quantization and model interface}
+The training script exports an INT8 TensorFlow Lite model using a representative training subset. Quantization uses a scale $a$ and zero point $b$ so that $q=\mathrm{clip}(\mathrm{round}(z/a)+b,-128,127)$; reconstruction values must be dequantized before calculating the normalized score. The model package stores preprocessing mean and standard deviation, threshold, feature version, checksum and evaluation information. Inference equivalence should be tested on identical input windows and the same decision rule. A small model artifact is useful for memory-constrained devices, but a compiled header or host interpreter test does not prove that TFLite Micro executes on a physical board \cite{tflm}.
+\subsection{Dataset and reported holdout}
+The December project summary reports six sessions, 92 windows and 46,000 three-axis time points. This is equivalent to 138,000 scalar acceleration values if all three axes are present. Table~\ref{tab:dataset} records the class distribution. No byte-identical windows were found across the inspected splits. Session separation and independent generator parameters remain important for sound evaluation. The current report therefore combines the summarized dataset statistics with the reproducible synthetic generator available in the Starter archive.
+\begin{table}[H]\centering\begin{tabular}{|l|r|r|}\toprule Condition & Windows & Share\\\midrule Normal&68&73.91\%\\\hline Imbalance&12&13.04\%\\\hline Misalignment&12&13.04\%\\\midrule Total&92&100.00\%\\\bottomrule\end{tabular}\caption{December project synthetic dataset distribution (rounding applied).}\label{tab:dataset}\end{table}
+\fig{.85}{dataset}{Class counts derived from the team's December development summary.}
+\section{Cloud implementation}
+\subsection{Containerized deployment}
+Docker Compose provides a repeatable local deployment using service DNS names, environment variables and named volumes. The supplied Starter pins Mosquitto 2.0.21, Apache Kafka 3.9.1, InfluxDB 2.7.11, Grafana 11.6.1, Redis 7.4-alpine and a MinIO release image. Application services share a common Python image. Startup jobs initialize Kafka topics and object buckets. Health checks and dependency conditions reduce startup races, although service-started conditions alone do not guarantee full readiness. Version details in this section describe the inspected archive, not an assertion about later local changes.
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{2.6cm}|L{3.8cm}|Y|}\toprule Service & Internal endpoint / role & Persistence and access\\\midrule
+Mosquitto & \texttt{mosquitto:1883} & MQTT volume, host loopback port.\\\hline
+Kafka & \texttt{kafka:9092} & KRaft log volume; internal listener.\\\hline
+InfluxDB & \texttt{influxdb:8086} & Named data volume, internal endpoint.\\\hline
+MinIO & \texttt{minio:9000} & Object data volume; local console on 9001.\\\hline
+Redis & \texttt{redis:6379} & Ephemeral cooldown state in Starter.\\\hline
+Alert & \texttt{alert:8080} & Internal HTTP endpoint.\\\hline
+Grafana & \texttt{grafana:3000} & Provisioned dashboards; localhost:3000.\\\bottomrule\end{tabularx}\caption{Inspected Compose service networking and persistence.}\end{table}
+The Kafka configuration uses a single KRaft broker/controller and replication factor one for topics and offset state. This avoids a ZooKeeper dependency and reduces laboratory resource requirements, but provides no broker-level redundancy. The team reports that a Kafka storage-path correction was integrated from the teammate branch; that later change is not independently inspectable here. The Starter's named log volume and internal DNS settings provide the design baseline.
+\subsection{Kafka partitioning and workload isolation}
+The topic initialization job creates \texttt{vibration-events}, \texttt{vibration-heartbeat}, \texttt{vibration-raw} and \texttt{vibration-dlq}, each with 12 partitions and replication factor one. The bridge uses device ID as the Kafka key; messages with the same key normally map to the same partition while the partition mapping remains unchanged. This supports ordered per-device processing within a topic, but does not create a global order across devices or topics. Independent consumers allow heartbeats to continue independently from the event processing group, and the raw inference mode has a separate group.
+\begin{figure}[H]
+\centering
+\resizebox{0.82\linewidth}{!}{%
+\begin{tikzpicture}[>=Latex,font=\small,
+part/.style={draw=navy,rounded corners=2pt,fill=navy!6,minimum width=15mm,minimum height=8mm,align=center},
+worker/.style={draw=teal!70!black,rounded corners=2pt,fill=teal!8,minimum width=22mm,minimum height=8mm,align=center}]
+\node[part,minimum width=20mm] (bridge) at (0,2.3) {Bridge};
+\foreach \i/\x in {0/-4.4,1/-2.64,2/-0.88,3/0.88,4/2.64,5/4.4}{
+  \node[part] (p\i) at (\x,0.9) {P\i};
+  \draw[->,gray] (bridge.south) -- (p\i.north);
+}
+\node[worker] (w1) at (-2.9,-0.8) {Worker 1};
+\node[worker] (w2) at (0,-0.8) {Worker 2};
+\node[worker] (w3) at (2.9,-0.8) {Worker 3};
+\draw[->] (p0.south) -- (w1.north west);
+\draw[->] (p1.south) -- (w1.north east);
+\draw[->] (p2.south) -- (w2.north west);
+\draw[->] (p3.south) -- (w2.north east);
+\draw[->] (p4.south) -- (w3.north west);
+\draw[->] (p5.south) -- (w3.north east);
+\node[font=\scriptsize] at (0,-1.7) {Illustrative subset: 6 of 12 partitions, assigned within one consumer group};
+\end{tikzpicture}%
+}
+\caption{Partitioned event processing. A single consumer may own several partitions; additional consumers beyond the partition count need not increase throughput.}\end{figure}
+\subsection{Storage, telemetry and operational observability}
+The Starter processor writes event objects to \texttt{samples} and raw-mode objects to \texttt{raw}, using device and event IDs in the object key. It writes the \texttt{vibration} measurement to InfluxDB with device, kind and source tags; fields include anomaly score, threshold, model version, event ID and features. The \texttt{delivery} measurement records a timestamp-derived latency estimate and event identity. InfluxDB point identity includes measurement, tags and timestamp; repeated writes to the same identity can overwrite or merge fields \cite{influx}. Unique event IDs alone therefore do not guarantee that every database point remains separately represented if timestamps collide.
+
+Grafana provisions data sources and dashboards to make device-level status and anomaly measurements observable. Heartbeats are sent every 30 windows in the default one-window-per-second simulation and on the first window. A 120-second offline threshold was proposed, but a fully verified inventory-based offline alert is not established by the supplied Starter. Runtime logs and event reconciliation are stronger evidence for data completeness than a dashboard screenshot alone.
+\subsection{Alert function and cooldown}
+The alert application validates the envelope and rejects non-event inputs. It uses a Redis conditional set (NX) with a 600-second expiry to suppress repeated alerts for the same device. If Telegram credentials are absent, it reports dry-run instead of sending to a phone. A failed HTTP notification removes the cooldown key only if its token still matches, enabling retry without deleting a newer request's lock. The policy reduces alert floods but cannot make external notification exactly-once: a request can reach the remote service before a local timeout is observed. A dry-run event demonstrates application invocation, not actual Telegram delivery.
+\subsection{Failure recovery and security boundaries}
+The bridge places malformed envelopes in the DLQ and acknowledges them only after Kafka delivery is confirmed. A consumer restart after a failed sink operation leaves the offset uncommitted, enabling replay. The application is not a production-grade replicated streaming service: a single broker, non-transactional multi-sink writes, bounded broker retention and shared service dependencies remain failure points. The Compose deployment binds exposed development ports to loopback. A remote or public deployment requires authenticated device credentials, TLS, restricted topic permissions, secret management and a network policy enforced by the cluster CNI. The supplied NetworkPolicy manifests restrict selected InfluxDB and MinIO ingress paths; they are not a comprehensive default-deny proof.
+\section{Kubernetes orchestration and elasticity design}
+\subsection{Workload mapping}
+The Kubernetes extension uses a dedicated \texttt{vibration} namespace. Stateless processing roles are modeled as Deployments, and stateful stores use StatefulSets with persistent storage. Initialization and retraining are represented as jobs. The design targets k3s on a laboratory Linux host, while the same application containers can be adapted to managed Kubernetes such as Amazon EKS. Kubernetes deployment is not equivalent to enabling infrastructure autoscaling: a pod can remain Pending when node capacity is insufficient.
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{3.0cm}|L{3.4cm}|Y|}\toprule Workload & Kubernetes resource & Rationale\\\midrule
+MQTT, Kafka, InfluxDB, MinIO & StatefulSet / PVC & Stable identity and persistent data.\\\hline
+Bridge, heartbeat, event processor & Deployment & Restart and replica management.\\\hline
+Grafana & Deployment / Service & Dashboard access.\\\hline
+Virtual devices & Deployment & Scale workload producers independently.\\\hline
+Topic / bucket setup & Job & Finite initialization task.\\\hline
+Retraining & CronJob & Scheduled finite computation; initially suspended.\\\hline
+Alert function & Knative Service & Request-driven activation extension.\\\hline
+Processor scaling & HPA or ScaledObject & Exclusive controller per experiment.\\\bottomrule\end{tabularx}\caption{Kubernetes design mapping for the next deployment phase.}\end{table}
+\subsection{Controller comparison and configuration}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{4.2cm}|Y|Y|}\toprule Configuration & CPU-HPA & Kafka-lag KEDA\\\midrule
+Target & \texttt{processor} Deployment & Same Deployment\\\hline
+Replica range & 1--12 & 1--12\\\hline
+Metric & CPU utilization & Consumer-group offset lag\\\hline
+Threshold & 60\% & 30 per replica\\\hline
+Scale-up policy & +4 pods per 15 s & +4 pods per 15 s\\\hline
+Scale-down & 60 s stabilization; 50\% per 30 s & Same\\\hline
+Partition limit & Max replicas configured 12 & Idle consumers disabled; 12 partitions\\\hline
+Scope & Resource-based control & External workload signal via KEDA/HPA\\\bottomrule\end{tabularx}\caption{Parameters read from the supplied HPA and KEDA manifests.}\end{table}
+The supplied mode-switch script deletes the competing ScaledObject and HPA before resetting the processor to one replica and applying the selected configuration. This avoids concurrent independent control. The benchmark script records requested and ready producer replicas, desired and ready processor replicas, group lag, pod/node resource metrics and HPA state at intervals. A production-style runtime comparison would use a reachable cluster, Metrics Server and KEDA, equivalent replay traces, a warm-up and drainage protocol, sufficient node capacity, and persisted observations across pod termination. The present report therefore uses controlled simulation for autoscaling analysis and treats the manifests as deployment-ready design artifacts.
+
+\subsection{Amazon EKS reference deployment}
+The seminar identifies Amazon EKS, Amazon MSK and infrastructure autoscaling as a managed-cloud reference (slide 23) \cite{aws}. Figure~\ref{fig:eks} translates that architecture to VibCloud. The local Compose and k3s paths remain the laboratory implementations and deployment design, while the AWS mapping provides a realistic managed-cloud blueprint for the next deployment phase.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Latex,font=\small,
+  svc/.style={draw=navy,fill=navy!5,rounded corners=2pt,align=center,
+    text width=30mm,inner xsep=2mm,inner ysep=2mm,minimum height=12mm},
+  managed/.style={svc,draw=teal,fill=teal!6},
+  data/.style={->,line width=.55pt,draw=navy},
+  control/.style={->,dashed,line width=.6pt,draw=teal}]
+\node[svc] (prod) at (0,0) {\textbf{Synthetic / edge}\\Event producers};
+\node[svc] (ing) at (5.3,0) {\textbf{MQTT ingress}\\Python bridge};
+\node[managed] (msk) at (10.6,0) {\textbf{Amazon MSK}\\Partitioned logs};
+\node[svc] (keda) at (0,-3.15) {\textbf{KEDA / HPA}\\Pod autoscaling};
+\node[svc] (eks) at (5.3,-3.15) {\textbf{Amazon EKS}\\Consumer pods};
+\node[managed] (nodes) at (10.6,-3.15) {\textbf{EKS Auto Mode}\\Node capacity};
+\node[svc] (obs) at (0,-5.35) {\textbf{Grafana}\\Monitoring};
+\node[managed] (store) at (5.3,-5.35) {\textbf{InfluxDB + S3}\\Storage targets};
+\draw[data] (prod.east) -- (ing.west);
+\draw[data] (ing.east) -- (msk.west);
+% Separate routes for event delivery and scaling metrics.
+\draw[control] ([xshift=-8mm]msk.south) -- (9.8,-1.08)
+  -- node[above,pos=.48,font=\footnotesize]{Consumer lag} (0,-1.08) -- (keda.north);
+\draw[data] ([xshift=8mm]msk.south) -- (11.4,-1.95)
+  -- node[above,pos=.55,font=\footnotesize]{Events} (5.3,-1.95) -- (eks.north);
+\draw[control] (keda.east) -- node[above,font=\scriptsize]{Replicas} (eks.west);
+\draw[control] (eks.east) -- node[above,font=\scriptsize]{Capacity} (nodes.west);
+\draw[data] (eks.south) -- (store.north);
+\draw[control] (store.west) -- node[above,font=\scriptsize]{Metrics} (obs.east);
+\end{tikzpicture}
+\caption{AWS-oriented reference mapping of VibCloud. Solid arrows show the data path; dashed arrows show scaling control or monitoring.}\label{fig:eks}
+\end{figure}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{|L{3.1cm}|L{4.0cm}|Y|}
+\toprule Local component & Proposed AWS counterpart & Migration concern\\\midrule
+Kafka KRaft broker & Amazon MSK & Bootstrap addresses, authentication, replication and partition capacity.\\\hline
+k3s workload controllers & Amazon EKS & Image registry access, IAM, resource requests and network boundaries.\\\hline
+MinIO object storage & Amazon S3 & S3 API configuration, IAM permissions, lifecycle and retention.\\\hline
+InfluxDB / Grafana & EKS-hosted or managed equivalents & Persistence, query compatibility, monitoring credentials.\\\hline
+Local image build & Amazon ECR & Immutable image tags or digests and deployment credentials.\\\hline
+Node provisioning & EKS Auto Mode or node autoscaler & Distinguish desired pods from schedulable compute.\\
+\bottomrule
+\end{tabularx}
+\caption{Reference migration plan from the laboratory stack to managed AWS services.}
+\end{table}
+A cloud deployment should isolate the data plane in private network segments, apply least-privilege workload identities for access to managed services and provide an authenticated device ingress. Kafka authentication must be configured for both the producer/consumer clients and the KEDA scaler. Container-level elasticity and node-level capacity management solve different problems: HPA or KEDA requests replicas, the scheduler attempts placement, and an infrastructure controller may then provision suitable nodes \cite{nodeauto}. If twelve processors each request 100m CPU, their combined request is 1.2 CPU cores before accounting for infrastructure, storage, other application pods and scheduling reservations. This is an illustrative resource calculation rather than an actual cluster bill.
+
+\subsection{Operational measurement and cost interpretation}
+A deployment should export separate ingress rate, processing rate, consumer-group lag, ready replicas, pending replicas, restart count, sink latency and error rates. A single lag graph cannot distinguish a CPU bottleneck from an unavailable sink. A useful diagnostic rule is to check lag against consumer throughput and resource saturation before increasing replica limits. With a fixed resource request $r_{\mathrm{cpu}}$ per worker, the integral $r_{\mathrm{cpu}}\sum_t n_t\Delta t$ approximates allocated CPU core-seconds for ready workers; it excludes pending pods and fixed platform overhead. Actual cloud cost requires billable node or pod allocation, storage, network transfer, managed service charges and measurement of wall-clock usage. The simulation's ready-worker seconds are therefore a resource proxy only, not a dollar-cost estimate.
+
+\subsection{Model lifecycle and serverless extensions}
+The training job and registry design provide a versioned path from reviewed data to candidate model, INT8 export, qualification and model publication. The Starter promotion logic requires identical qualification dataset hashes, improved F1, non-degraded recall and bounded precision loss, and it preserves a clear path toward reviewed real-data promotion in a later phase. Model-only OTA would need authenticated manifest retrieval, compatibility checks, inactive-slot download, integrity verification, atomic activation and rollback. The host-side activation/rollback test supports this direction, while full device-side OTA validation is planned together with the future YOLO UNO phase.
+
+The Knative manifest configures the alert function with a minimum scale of zero and maximum ten. This makes it suitable for a future cold-start study against an always-on HTTP container. Scale-to-zero depends on a functioning Knative Serving installation, ingress and request routing. No cold-start measurements are claimed here.
+\section{Experimental methodology}
+\subsection{Evidence sources and evaluation boundaries}
+Three evidence categories are used throughout the results \cite{summary}. \textbf{Reproduced Starter} refers to source and execution available in the supplied VibCloud Starter archive. \textbf{Recorded project results} refers to the December 11 experiments documented in the project repository, including the inspected CSV and JSON result files and test evidence index. These archived measurements are distinct from experiments rerun for this report. \textbf{New simulation} refers to the included Python queue model and its actual CSV outputs. Computer Network and Microprocessor materials are used only as layout references and are not counted as VibCloud measurements.
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{1.1cm}|L{3.3cm}|Y|Y|}\toprule ID & Study & Method & Evidence class\\\midrule E1 & Model evaluation & Compare reported Float32 and INT8 on synthetic holdout & Recorded project results\\\hline E2 & Container workload & Reconcile expected event IDs in storage at 10/50/100 logical devices & Recorded project results\\\hline E3 & Edge/cloud traffic & Compare serialized payload with same input trace & Reproduced Starter and separate recorded project run\\\hline E4 & Autoscaling & Fixed vs CPU-signal vs lag-signal FIFO model & New simulation\\\hline E5 & Reliability and build & Tests, DLQ, restart, dry-run, firmware compile & Reproduced Starter and recorded project results\\\bottomrule\end{tabularx}\caption{Experimental design and evidence classification.}\end{table}
+\subsection{Metrics and measurement definitions}
+For labeled anomaly windows, precision is $TP/(TP+FP)$, recall is $TP/(TP+FN)$ and F1 is $2PR/(P+R)$. Identical predictions between Float32 and INT8 on a holdout imply identical confusion counts on that holdout only. Event completeness is defined as the fraction of expected unique event IDs found in the target store; the ratio must not be treated as a general exactly-once guarantee. Payload savings are
+\begin{equation} S=100\left(1-\frac{\sum_i b_{i,\mathrm{edge}}}{\sum_i b_{i,\mathrm{raw}}}\right)\%.\end{equation}
+The byte count refers to serialized application messages and excludes TCP/IP, MQTT framing, retransmission and TLS overhead unless separately captured. Runtime latency would need a consistent timestamp origin and synchronized hosts. The simulation instead measures completion delay from arrival to service within its discrete time steps.
+\subsection{Controlled autoscaling simulation}
+To investigate the seminar's scaling-signal question without inventing a Kubernetes runtime trace, a new discrete-time FIFO model is provided in \path{scripts/autoscaling_sim.py}. It generates Poisson arrivals for a logical-device schedule of 10, 50, 100 and 10 devices, each phase lasting 180 seconds, followed by 480 seconds of zero arrivals to observe drainage. The rate is 0.2 events per device per second. All three policies and both CPU profiles receive identical arrival traces for each seed (42, 43 and 44). Each ready worker has a fixed assumed capacity of eight events per second. The model uses a one-second service step and records end-of-step backlog.
+
+The simulated CPU utilization is the fraction of consumed service slots multiplied by a full-busy utilization factor: 95\% for the CPU-bound profile and 25\% for the I/O-bound profile. Both profiles retain identical service capacity, isolating the scaling-signal difference rather than imposing different workloads. The CPU controller averages its last 15 seconds of utilization and applies the replica-ratio formula with 10\% tolerance. The lag controller uses queue length before service at the sampling instant divided by 30. Both controllers sample every 15 seconds, cap replicas at 12, allow at most four additional workers per decision, use a 60-second downscale recommendation window and a 30-second downscale interval. Increases become ready after an assumed ten-second delay; reductions are immediate in the model. Pending adjustments are serialized. These are simplified controller approximations, not exact implementations of HPA or KEDA.
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{5cm}|Y|}\toprule Parameter & Model setting\\\midrule Simulation step / duration & 1 s / 1,200 s\\\hline
+Device phases & 10, 50, 100, 10 (180 s each), then zero (480 s)\\\hline
+Arrival process & Poisson, 0.2 events/device/s; seeds 42, 43, 44\\\hline
+Worker service capacity & 8 events/s per ready worker\\\hline
+Full-busy CPU signal & 95\% CPU-bound; 25\% I/O-bound\\\hline
+Controller observation period & 15 s\\\hline
+Startup delay & 10 s, assumed\\\hline
+Replica limits & 1--12; fixed baseline = 1\\\hline
+CPU and lag thresholds & 60\%; 30 events per replica\\\hline
+Downscale policy & 60 s recent-recommendation maximum, 30 s interval; rounded half-count bound\\\bottomrule\end{tabularx}\caption{Explicit assumptions of the new queue simulation used for controlled autoscaling comparison.}\end{table}
+The model reports peak end-of-step backlog, backlog area $\sum_t B_t\Delta t$ (event-seconds), ready-worker seconds $\sum_t n_t\Delta t$, completion-delay percentiles and time from the end of arrivals to queue drainage. The common 1,200-second horizon includes idle time so worker-seconds are directly comparable. It omits real Kafka partition imbalance, rebalancing, broker/storage latency, scheduler constraints, metrics errors and node costs. This isolates the relationship between scaling signals, backlog and capacity; external validity requires a separate cluster benchmark.
+
+\subsection{Sensitivity and experimental controls}
+The main comparison fixes all controller parameters across the three matched random seeds. To investigate the robustness of the lag-based policy, a supplementary one-factor-at-a-time study varies the lag target (15, 30, 60, 120), startup delay (5, 10, 30, 60 seconds) and effective replica cap (2, 3, 6, 12). Other parameters remain at the baseline values of 30, 10 and 12, respectively. Each setting is replayed with the same three arrival seeds in the I/O-bound profile, giving 36 supplementary runs (including repeated baseline settings). A further six runs use three or six fixed workers with the same three arrival seeds. These peak-provisioned controls test whether a static capacity that avoids overload can offer lower delay at the expense of idle resources. The cap is an abstract upper bound on useful replicas, which could arise from partition count or available capacity; it does not simulate a partition assignment or scheduler. The study is reproducible using \path{scripts/sensitivity.py}; results are saved as per-run and aggregate CSV files. With three seeds, the means describe the selected traces and are not a statistical guarantee or a representative confidence interval.
+\section{Results and discussion}
+\subsection{Model performance on synthetic holdout}
+The later team summary reports identical Float32 and INT8 predictions on all 24 holdout windows, with both F1 values equal to 0.923. The result suggests that quantization did not change the binary decisions on this small synthetic holdout. It does not imply identical scores, numerical equivalence for arbitrary inputs, or performance on physical machines. The archived holdout JSON records 12 true positives, 10 true negatives, two false positives and zero false negatives for each autoencoder, giving precision 85.7\%, recall 100\% and accuracy 91.7\%.
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{3.5cm}|r|r|Y|}\toprule Model & Holdout & F1 & Interpretation\\\midrule Float32 & 24 & 0.923 & Recorded synthetic evaluation.\\\hline INT8 & 24 & 0.923 & Same reported binary predictions.\\\bottomrule\end{tabularx}\caption{Reported model comparison from the December development summary.}\end{table}
+\subsection{Cloud ingestion and data completeness}
+The team reports that a deterministic workload with 10, 50 and 100 logical devices generated 100, 500 and 1,000 expected IDs, respectively. Both InfluxDB and MinIO contained the corresponding IDs for each workload. This supports end-to-end delivery and correct storage behavior for those finite runs. Logical device count is not necessarily physical container count. The recorded post-publication observation intervals were 4.352, 18.513 and 42.066 seconds, respectively; these include polling and are distinct from per-event processing latency or sustained throughput. The results characterize finite workload delivery.
+\begin{table}[H]\centering\small\begin{tabular}{|r|r|r|r|r|}\toprule Logical devices & Expected IDs & InfluxDB & MinIO & Completeness\\\midrule 10&100&100&100&100\%\\\hline 50&500&500&500&100\%\\\hline 100&1,000&1,000&1,000&100\%\\\bottomrule\end{tabular}\caption{Project storage reconciliation for the three Compose traces.}\end{table}
+\fig{.85}{events}{Expected and matching stored event IDs, based on the team's reported finite workload runs.}
+\subsection{Edge filtering and cloud traffic}
+The later team summary reports 99.7\% payload reduction on the normal trace and 14.8\% on a misalignment trace. With raw mode normalized to 100\%, the corresponding edge payloads are 0.3\% and 85.2\%. These values highlight the workload-dependent advantage of selective publishing.
+\fig{.85}{payload}{Normalized payload comparison from the recorded December experiment. Raw mode is the reference for each trace.}
+A separate reproduced Starter experiment uses the PCA simulation baseline and 60 windows per scenario. It produces the byte totals in Table~\ref{tab:starter}. This experiment complements the later INT8 evaluation by showing traffic behavior under the original selective-publishing policy. The Starter sends three heartbeat messages on a normal 60-window trace and sends 58 anomaly windows plus three heartbeats for each forced sustained abnormal scenario. The anomalous traces preserve nearly all raw-window traffic because the policy archives each detected window. The observed difference between normal and sustained faults is consistent with the later summary's qualitative pattern, although the percentages differ due to different traces or policies.
+\begin{table}[H]\centering\small\begin{tabular}{|l|r|r|r|}\toprule Scenario & Raw bytes & Edge bytes & Reduction\\\midrule
+Normal & 1,940,699 & 3,106 & 99.84\%\\\hline
+Imbalance & 1,908,064 & 1,881,915 & 1.37\%\\\hline
+Misalignment & 1,916,913 & 1,889,192 & 1.45\%\\\hline
+Looseness & 1,685,101 & 1,666,221 & 1.12\%\\\hline
+Bearing-like & 1,933,702 & 1,905,637 & 1.45\%\\\hline
+Spike & 1,939,592 & 1,911,316 & 1.46\%\\\bottomrule\end{tabular}\caption[Starter offline PCA payload results]{Reproduced Starter offline PCA payload experiment; see \path{data/starter_payload.csv}.}\label{tab:starter}\end{table}
+A useful improvement is episode-based archival: publish an onset event, periodically sample during sustained abnormality and publish a resolution event. It can reduce repeated raw uploads while retaining diagnostic samples, but it trades off raw evidence completeness and would require its own evaluation. Alert suppression alone does not reduce Kafka or storage traffic because the event must still be delivered to the processor.
+\subsection{Simulated autoscaling: CPU-bound workload}
+\fig{1}{CPU-bound}{New simulation, seed 42: offered logical-device profile, end-of-step queue backlog and ready-worker count. This is a controlled discrete-time autoscaling model used to compare scaling policies consistently.}
+Under the CPU-bound assumption, the CPU signal rises with worker occupancy. CPU-HPA reacts before backlog needs to reach the lag target, while lag-based scaling reacts when queued work accumulates. The fixed worker remains constrained during 50- and 100-device phases. The three-seed averages in Table~\ref{tab:sim} show that CPU-HPA has the smallest peak backlog and completion-delay percentile in this particular configuration, while lag-based scaling uses fewer ready-worker seconds. This highlights the responsiveness/resource trade-off rather than promoting a single universally best policy.
+\subsection{Simulated autoscaling: I/O-bound workload}
+\fig{1}{IO-bound}{New simulation, seed 42: identical arrival trace, but full-busy CPU utilization is only 25\%. The CPU policy follows the fixed baseline because it does not observe a CPU threshold crossing.}
+In the I/O-bound model the CPU utilization cannot exceed 25\%, even when every available worker slot is occupied. CPU-HPA therefore remains at one replica, allowing backlog to grow. Lag-based scaling is unaffected by the changed CPU signal and provisions additional workers. This demonstrates why a metric connected to pending work can be more suitable when resource utilization does not represent the bottleneck. It assumes that extra workers increase service capacity; if a shared database is saturated, this assumption may fail.
+\begin{table}[H]\centering\footnotesize\begin{tabular}{|l|l|r|r|r|r|}\toprule Profile & Policy & Peak lag & P95 delay (s) & Worker-s & Drain (s)\\\midrule
+CPU-bound&Fixed&2436.0&287.33&1200.0&171.67\\\hline
+&CPU-HPA&55.33&2.33&2476.67&0.00\\\hline
+&Lag-based&216.0&8.67&1901.67&0.00\\\midrule
+I/O-bound&Fixed&2436.0&287.33&1200.0&171.67\\\hline
+&CPU-HPA&2436.0&287.33&1200.0&171.67\\\hline
+&Lag-based&216.0&8.67&1901.67&0.00\\\bottomrule\end{tabular}\caption{New simulation: arithmetic means over three seeds. P95 is computed within each run, then averaged. Drain is time after the arrival schedule ends at 720 s.}\label{tab:sim}\end{table}
+\begin{table}[H]\centering\small\begin{tabular}{|l|l|r|r|}\toprule Profile & Policy & Backlog area (event-s) & Mean peak ready\\\midrule CPU-bound&Fixed&742936.33&1\\\hline&CPU-HPA&1001.67&6\\\hline&Lag-based&9096.33&6\\\midrule I/O-bound&Fixed&742936.33&1\\\hline&CPU-HPA&742936.33&1\\\hline&Lag-based&9096.33&6\\\bottomrule\end{tabular}\caption{Additional simulated queue and resource measures. All runs complete every arrival by the end of the 1,200 s horizon.}\end{table}
+In the I/O-bound profile, lag-based control reduces mean peak backlog by approximately 91.1\% relative to fixed workers and reduces the mean within-run P95 delay by approximately 97.0\%, at the cost of 58.5\% more ready-worker seconds. In the CPU-bound profile, CPU-HPA consumes approximately 30.2\% more ready-worker seconds than lag-based control, but has a lower backlog. These are arithmetic comparisons of the model outputs; they are not latency guarantees. The mean number of arrivals is 6,040.33 per run across the three seeds, with zero remaining at the end for all policies. A real Kafka deployment could respond differently because of group rebalances, skewed partitions, metrics collection, startup and sink saturation.
+
+\subsection{Sensitivity analysis of lag-based scaling}
+\begin{table}[H]\centering\small
+\begin{tabular}{|l|l|r|r|r|}\toprule
+Varied factor & Value & Peak lag & P95 delay (s) & Worker-s\\\midrule
+Lag target & 15 & 90.33 & 5.00 & 2090.00\\\hline
+Lag target & 30 & 216.00 & 8.67 & 1901.67\\\hline
+Lag target & 60 & 235.67 & 10.67 & 1758.33\\\hline
+Lag target & 120 & 361.33 & 17.00 & 1645.00\\\hline
+Startup delay & 5 & 199.67 & 6.33 & 1803.33\\\hline
+Startup delay & 10 & 216.00 & 8.67 & 1901.67\\\hline
+Startup delay & 30 & 177.67 & 9.00 & 1945.00\\\hline
+Startup delay & 60 & 969.00 & 46.67 & 1965.00\\\hline
+Effective replica cap & 2 & 739.67 & 44.00 & 1590.00\\\hline
+Effective replica cap & 3 & 229.33 & 10.67 & 1695.00\\\hline
+Effective replica cap & 6 & 216.00 & 8.67 & 1848.33\\\hline
+Effective replica cap & 12 & 216.00 & 8.67 & 1901.67\\
+\bottomrule\end{tabular}
+\caption{Supplementary lag-based simulation: means of three matched seeds per setting; all runs drain by the end of the horizon.}
+\label{tab:sens}
+\end{table}
+\fig{.94}{sensitivity}{Sensitivity of simulated I/O-bound lag control to its target, assumed worker startup time and effective replica cap. Each point is a three-seed mean.}
+A lower lag target improves responsiveness but requests capacity sooner. Reducing the target from 30 to 15 lowers mean peak backlog from 216 to 90.33 events and P95 completion delay from 8.67 to 5.00 seconds, while raising the ready-worker integral from 1,901.67 to 2,090 seconds. Conversely, a target of 120 reduces worker-seconds to 1,645 at the expense of a 17-second P95 delay. This illustrates why the target should be selected against a service-level objective rather than minimized independently.
+
+Startup delay has a strong effect on backlog exposure. An assumed 60-second startup increases mean P95 completion delay to 46.67 seconds and peak backlog to 969 events. The peak at 30 seconds is lower than at 10 seconds in this particular model, because delayed recommendations interact with the serialized adjustments and subsequent worker counts; the backlog area nevertheless grows from 9,096.33 to 13,553.33 event-seconds. A monotonic relationship cannot be inferred for every summary metric. The result reinforces the need to inspect complete time traces and not optimize a single peak statistic.
+
+An effective cap of two workers cannot serve the mean 20 events/s peak with eight events/s per worker. Its average peak backlog is 739.67, and P95 delay is 44 seconds. A cap of three substantially improves delay because its 24 events/s nominal capacity exceeds the mean peak. Caps of six and twelve have the same mean peak backlog and P95 delay in these runs, illustrating diminishing returns once adequate useful parallelism is available. This is a capacity-cap experiment designed to approximate useful parallelism limits. Partition-level skew or a saturated sink could change the result.
+
+\subsection{Comparison against peak-provisioned fixed capacity}
+A one-worker baseline demonstrates the consequence of underprovisioning, but it cannot by itself establish the benefit of elasticity relative to a well-sized static deployment. Two additional fixed-capacity controls therefore start with three or six ready workers and maintain that count for the entire horizon. They use the identical arrival traces and service rate. The results apply to both CPU profiles because fixed capacity does not depend on utilization.
+\begin{table}[H]\centering\small
+\begin{tabular}{|l|r|r|r|}\toprule
+Policy & Mean peak lag & Mean P95 delay (s) & Worker-s\\\midrule
+Fixed (1 worker) & 2436.00 & 287.33 & 1200.00\\\hline
+Fixed (3 workers) & 10.00 & 1.00 & 3600.00\\\hline
+Fixed (6 workers) & 0.00 & 1.00 & 7200.00\\\hline
+CPU-HPA (CPU-bound) & 55.33 & 2.33 & 2476.67\\\hline
+Lag-based (both profiles) & 216.00 & 8.67 & 1901.67\\
+\bottomrule\end{tabular}
+\caption{Peak-provisioned static controls and the original adaptive policies, simulated under identical arrivals. The CPU-HPA I/O-bound result is equivalent to the one-worker fixed baseline.}
+\label{tab:fixedcap}
+\end{table}
+Three continuously ready workers achieve a mean P95 delay of one simulation step, whereas lag-based scaling uses about 47.2\% fewer ready-worker seconds but increases the P95 delay to 8.67 seconds. Six fixed workers eliminate end-of-step queue backlog in the tested traces, with twice the resource integral of the three-worker control. These results show why elasticity should be evaluated against both underprovisioned and peak-provisioned static configurations. When the latency objective is strict, pre-provisioned capacity may be preferable; when short delays are tolerable, elasticity can reduce the idle-resource integral. The simulation does not price node capacity, startup or networking and therefore does not imply a monetary saving of the same percentage.
+\subsection{Decision criteria for cloud elasticity}
+The base comparison and sensitivity study jointly suggest an engineering decision sequence. First, measure the service rate and determine if extra consumers increase throughput. Next, choose a CPU-based policy when CPU is closely related to work, or a lag-based signal when queue growth is the dominant concern. Tune the lag threshold and stabilization period against backlog and completion-delay objectives, and ensure that partition count and node headroom permit the required replicas. Monitor both latency and resource usage; a strategy with a smaller delay is not automatically cheaper. For production, validate the chosen parameters against real cluster traces and shared-sink failure scenarios rather than deploying simulation settings unmodified.
+
+\subsection{Reliability and cross-platform testing}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{|L{4.1cm}|L{3cm}|Y|}\toprule Test & Result & Scope\\\midrule Starter pytest suite & 15 passed & Independently rerun in report environment.\\\hline Later Windows suite & 47 passed & Recorded development test run.\\\hline Later Ubuntu WSL suite & 47 passed & Separate Linux verification of the same development line.\\\hline Python/C++ feature parity & Pass & Starter suite includes host numerical parity.\\\hline DLQ handling & Pass (reported) & Malformed input route tested by team.\\\hline Processor restart & Pass (reported) & Recovery in tested Compose run.\\\hline Alert dry-run & Pass (reported) & Confirms service invocation and cooldown behavior.\\\hline YOLO UNO diagnostic/capture & Build pass (reported) & Cross-platform firmware build completed; physical evaluation is the next step.\\\hline Model activation/rollback & Host pass (reported) & Confirms software update path before device-side OTA trials.\\\bottomrule\end{tabularx}\caption{Testing and reliability evidence with explicit provenance.}\end{table}
+\subsection{Research question answers}
+RQ1 is supported by the reported finite Compose reconciliation and inspected service architecture. RQ2 is supported by the reproduced payload experiment and the later reported trace comparison, which jointly establish that traffic savings depend on event frequency. RQ3 is addressed through a controlled model showing distinct CPU- and lag-signal behavior; runtime Kubernetes validation remains a separate question. RQ4 has preliminary support from the reported quantized holdout comparison. RQ5 is addressed by examining acknowledgement boundaries, partition limits, persistence choices, failure paths and the simulated resource/latency trade-off. No claim of complete production fault tolerance is made.
+\section{Challenges, limitations and conclusion}
+\subsection{Engineering challenges and solutions}
+\begin{enumerate}[leftmargin=*,itemsep=4pt]
+\item \textbf{Bursty ingestion.} Direct coupling to a database would expose devices to downstream processing delays. Kafka separates ingestion and processing and allows the consumer group to drain buffered events; retention and disk bounds still matter.
+\item \textbf{Unreliable scaling signal.} CPU alone can miss queue growth in I/O-bound workloads. The lag-based policy uses pending work directly, with partition and replica limits. The new simulation quantifies the conditional benefit, while the CPU-bound study shows the cost of relying on backlog alone.
+\item \textbf{Multiple storage side effects.} An offset commit before durable writes can lose work, while a commit after writes can cause replay. The design commits after required operations and uses stable keys, without claiming exactly-once semantics.
+\item \textbf{Event storms.} Raw archival for every detected abnormal window can eliminate much of edge traffic savings. An independent alert cooldown limits notifications, while episode-aware sampling is a candidate for future traffic reduction.
+\item \textbf{Reproducibility and scope.} Synthetic data supports deterministic workloads without physical equipment. Separating source versions, reported observations and modeled outcomes avoids conflating simulation with actual cluster behavior.
+\end{enumerate}
+\subsection{Limitations and future work}
+The model evaluation is based on synthetic data from a small set of sessions; it cannot establish mechanical diagnostic accuracy on real machinery. The project report focuses on the cloud layer rather than physical device evidence. The December Compose and host evaluation results are documented in the project repository and are reported as archived experimental observations, distinct from the reproduced queue simulations. The newly executed queue model deliberately omits Kafka group rebalancing, partition-level skew, shared-sink contention and scheduling uncertainty. Its parameters are illustrative and should not be interpreted as measured Kubernetes capacity. Future work can run the supplied Kubernetes benchmark on a lab cluster, preserve exact workload traces and independently measure ready replicas, lag, latency and resource use. A cluster study should also test partition counts, cold-start latency, multiple brokers and shared storage bottlenecks. Physical sensor and model OTA validation may be pursued separately if the deployment scope expands.
+\subsection{Conclusion}
+VibCloud provides a cloud-native architecture for processing synthetic machinery vibration events, combining MQTT ingestion, Kafka streaming, independent consumers, time-series and object storage, and operational dashboards. The reported Compose tests cover up to 100 logical devices with matching event IDs in both stores. The reproduced Starter demonstrates that edge filtering dramatically reduces serialized payload in normal conditions but offers much smaller savings for sustained anomalies. The three-seed queue simulation, sensitivity study and peak-provisioned fixed-capacity controls make the principal elasticity trade-off explicit: CPU-based scaling can be highly responsive for CPU-bound processing, whereas lag-based scaling can reduce backlog when CPU utilization is low despite saturated processing slots. The project therefore illustrates that effective cloud elasticity depends not merely on adding replicas, but on observing meaningful workload signals, accounting for partition constraints and provisioning sufficient downstream capacity.
+\clearpage
+\begin{thebibliography}{99}\addcontentsline{toc}{section}{References}
+\bibitem{aws} Amazon Web Services, \emph{Guidance for Event-Driven Application Autoscaling with KEDA on Amazon EKS}. \url{https://docs.aws.amazon.com/solutions/event-driven-application-autoscaling-with-keda-on-amazon-eks/}.
+\bibitem{nodeauto} Kubernetes, \emph{Node Autoscaling}. \url{https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/}.
+\bibitem{summary} VibCloud project team, \emph{VibCloud experimental results and reproducibility records}, GitHub, December 2026. \url{https://github.com/Qtryn/Cloud_Computing_vibcloud/tree/1faf88eeb0ec427b45532b7897d4c9034d42dd53/reports/final/experiment_results}.
+\bibitem{mqtt} OASIS, \emph{MQTT Version 5.0}. \url{https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html}.
+\bibitem{kafka} Apache Software Foundation, \emph{Apache Kafka Documentation}. \url{https://kafka.apache.org/documentation/}.
+\bibitem{hpa} Kubernetes, \emph{Horizontal Pod Autoscaling}. \url{https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/}.
+\bibitem{keda} KEDA, \emph{Apache Kafka Scaler}. \url{https://keda.sh/docs/2.22/scalers/apache-kafka/}.
+\bibitem{knative} Knative, \emph{Configuring scale to zero}. \url{https://knative.dev/docs/serving/autoscaling/scale-to-zero/}.
+\bibitem{influx} InfluxData, \emph{Handle duplicate data points}. \url{https://docs.influxdata.com/influxdb/v2/write-data/best-practices/duplicate-points/}.
+\bibitem{tflm} Espressif, \emph{TensorFlow Lite Micro for ESP32}. \url{https://github.com/espressif/esp-tflite-micro}.
+\end{thebibliography}
+\subsection*{Source code availability}
+The VibCloud project source code, deployment configurations, tests and documentation are available at:\\
+\url{https://github.com/Qtryn/Cloud_Computing_vibcloud}.
+The accompanying LaTeX source package includes the simulation scripts and CSV outputs for reproducing the autoscaling analysis.
+\clearpage\appendix
+\section{Reproduction guide and evidence inventory}
+\subsection{Local cloud demonstration}
+The team reports the following command for the later repository revision. Docker Desktop must be running Linux containers on Windows; Linux users may use Docker Engine and the Compose plugin. Create the local environment file from the repository example and supply required values without publishing secrets. The newer demo script is not present in the supplied Starter archive; use the command applicable to the checked-out revision.
+\begin{lstlisting}[language=bash]
+# Later project revision
+python -m scripts.demo --start --devices 10
+# Supplied Starter alternative (after preparing .env)
+docker compose config
+docker compose up -d --build --scale vib-sim=10
+docker compose ps
+docker compose logs bridge processor
+\end{lstlisting}
+Grafana is available at \url{http://localhost:3000} when the local stack is running. The console can be used to inspect actual runtime data, not a substitute for raw event traces. The Starter also provides a raw-mode profile; consult its README for the exact environment and configuration.
+\subsection{Starter tests and new simulation}
+\begin{lstlisting}[language=bash]
+# In extracted VibCloud Starter root
+python -m pip install numpy pytest
+python -m pytest -q
+python -m scripts.offline_demo
+# In this report's LaTeX source folder
+python -m pip install numpy matplotlib
+python scripts/autoscaling_sim.py
+python scripts/sensitivity.py
+python scripts/fixed_capacity.py
+latexmk -pdf -interaction=nonstopmode main.tex
+\end{lstlisting}
+The main simulation produces 18 individual trace CSV files (three seeds, two profiles and three policies), an aggregate CSV, a console summary and two vector figures. The supplementary sensitivity script produces 36 run records, 12 aggregate rows and a vector figure. The static-capacity control script produces six further run records. The FIFO conservation check asserts that arrivals equal completed events plus residual backlog. The report source and generated files are included together to make its simulated results auditable.
+\subsection{Kubernetes runtime follow-up (not executed here)}
+\begin{lstlisting}[language=bash]
+export KUBE_CONTEXT=<verified-lab-context>
+kubectl --context "$KUBE_CONTEXT" get nodes
+bash scripts/k8s-up.sh
+bash scripts/scaling-mode.sh hpa
+python scripts/benchmark.py --context "$KUBE_CONTEXT" \
+  --mode hpa --run hpa-trial1 --seconds 180
+# Drain the queue and reset experimental conditions.
+bash scripts/scaling-mode.sh keda
+python scripts/benchmark.py --context "$KUBE_CONTEXT" \
+  --mode keda --run keda-trial1 --seconds 180
+\end{lstlisting}
+These are Starter commands to collect future measurements. They require the relevant controllers and a verified cluster. They are not used as evidence that a cluster benchmark has already executed.
+\subsection{Evidence inventory}
+\begin{longtable}{|L{4.0cm}|L{5.0cm}|L{4.7cm}|}\toprule Claim or artifact & Source & Status\\\midrule\endhead
+Architecture and configuration & Supplied \path{VibCloud_Starter_v0.1.0.zip}, source and manifests & Inspected directly.\\\hline
+15 passing tests & Starter \texttt{tests/}; current pytest run & Reproduced.\\\hline
+Six-scenario payload totals & Starter offline script and \path{data/starter_payload.csv} & Reproduced; PCA reference.\\\hline
+92 windows / six sessions & Repository \path{docs/DATASET_AUDIT.md} & Recorded dataset audit.\\\hline
+F1 0.923, 24 holdout & Repository \path{synthetic-holdout.json} & Recorded host evaluation.\\\hline
+10/50/100-device reconciliation & Repository \path{compose-replay.csv} & Recorded Compose trials.\\\hline
+99.7\% / 14.8\% savings & Repository \path{edge-cloud-payload.csv} & Recorded; separate from Starter.\\\hline
+47 tests, cross-platform & Repository \path{results/2026-12-11/README.md} & Recorded test evidence index.\\\hline
+Queue simulation & \path{scripts/autoscaling_sim.py}; \path{data/autoscaling_summary.csv} & Newly executed; modeled, not runtime.\\\hline
+Sensitivity study & \path{scripts/sensitivity.py}; \path{data/sensitivity_runs.csv} & Newly executed; modeled, not runtime.\\\hline
+Static capacity controls & \path{scripts/fixed_capacity.py}; \path{data/fixed_capacity_runs.csv} & Newly executed; modeled, not runtime.\\\hline
+Kubernetes runtime / Knative & Starter manifests and benchmark script & Design only; runtime results not supplied.\\\bottomrule\end{longtable}
+\end{document}
