@@ -1,0 +1,2 @@
+﻿Raw replay verified: 24 distinct IDs match both InfluxDB and MinIO for 2 devices.
+Grafana verified the InfluxDB data source and loaded dashboard vibration-overview.

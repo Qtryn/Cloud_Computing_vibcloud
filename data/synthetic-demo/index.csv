@@ -1,0 +1,7 @@
+path,split
+test-0-train.csv,train
+test-1-calibration.csv,calibration
+test-2-qualification.csv,qualification
+test-3-qualification.csv,qualification
+test-4-holdout.csv,holdout
+test-5-holdout.csv,holdout

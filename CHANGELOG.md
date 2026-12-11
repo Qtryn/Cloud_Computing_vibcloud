@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — 2026-12-11
+
+- Fetched and inspected `origin/thang`. The new commit contains a dashboard simulation and its tests. Recorded the dataset retrieval blocker and the source refs examined.
+- Added non-mutating input inventory and training-gate validation commands, plus a holdout evaluator for RMS, PCA and the existing float32/INT8 model artifacts.
+- Added deterministic raw and event replay for reviewed capture CSVs, with a local NDJSON mode and optional QoS 1 MQTT publication.
+- Added a frozen multitone feature vector to verify Python and C++ feature values and ordering, including FFT band boundaries.
+- Fixed Compose Kafka startup on fresh named volumes with a one-shot KRaft directory ownership initializer. The broker still runs under the image's app user.
+- Integrated the image-native Kafka data mount from teammate commit `9fde310` and reverified clean Compose startup.
+- Reused the six retained synthetic sessions and existing Lite model bundle. Added saved-trace publication, a synthetic demo runner, corpus plots, paired payload evidence, live Compose workload results and an English report.
+
 ## Unreleased — 2026-12-05
 
 - Audited VibCloud Starter v0.1.0 and recorded current gates, environment inventory and reproducible evidence under `results/2026-12-05/`.

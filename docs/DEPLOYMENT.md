@@ -11,7 +11,7 @@ python -m vibcloud.cli status
 python -m vibcloud.cli smoke
 ```
 
-`topics` và `buckets` hoàn tất với exit 0. Kafka, Mosquitto, InfluxDB, Redis và alert báo `healthy`. Smoke phải in ID MinIO đã ghi, hai ID InfluxDB và xác nhận `Pipeline smoke passed`. Mở Grafana tại `http://localhost:3000` với `GRAFANA_PASSWORD`. Dùng `python -m vibcloud.cli logs bridge processor alert` khi còn lỗi. `python -m vibcloud.cli down` dừng Compose và giữ volume. Nếu mới thay `.env` mà InfluxDB hoặc MinIO dùng volume đã có, kiểm tra lại thông tin xác thực lúc khởi tạo volume.
+`kafka-volume-init`, `topics` và `buckets` hoàn tất với exit 0. Job đầu cấp quyền ghi thư mục KRaft cho UID/GID 1000 của Kafka. Kafka, Mosquitto, InfluxDB, Redis và alert báo `healthy`. Smoke phải in ID MinIO đã ghi, hai ID InfluxDB và xác nhận `Pipeline smoke passed`. Mở Grafana tại `http://localhost:3000` với `GRAFANA_PASSWORD`. Dùng `python -m vibcloud.cli logs bridge processor alert` khi còn lỗi. `python -m vibcloud.cli down` dừng Compose và giữ volume. Nếu mới thay `.env` mà InfluxDB hoặc MinIO dùng volume đã có, kiểm tra lại thông tin xác thực lúc khởi tạo volume.
 
 Compose build MinIO từ release `RELEASE.2025-10-15T17-29-55Z` bằng `deploy/minio/Dockerfile`. Build đầu tiên cần truy cập registry và Go module proxy. Standalone binary in `DEVELOPMENT.GOGET`; kiểm tra source commit từ `go version -m` và nhãn OCI của image. Với k3s, build cùng image và import vào node phù hợp hoặc dùng registry lab theo hướng dẫn trong README.
 

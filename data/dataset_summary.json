@@ -1,0 +1,55 @@
+{
+  "source": "synthetic",
+  "sessions": [
+    {
+      "session": "test-0-train",
+      "split": "train",
+      "label": "normal",
+      "windows": 32
+    },
+    {
+      "session": "test-1-calibration",
+      "split": "calibration",
+      "label": "normal",
+      "windows": 12
+    },
+    {
+      "session": "test-2-qualification",
+      "split": "qualification",
+      "label": "normal",
+      "windows": 12
+    },
+    {
+      "session": "test-3-qualification",
+      "split": "qualification",
+      "label": "imbalance",
+      "windows": 12
+    },
+    {
+      "session": "test-4-holdout",
+      "split": "holdout",
+      "label": "normal",
+      "windows": 12
+    },
+    {
+      "session": "test-5-holdout",
+      "split": "holdout",
+      "label": "misalignment",
+      "windows": 12
+    }
+  ],
+  "classes": {
+    "normal": 68,
+    "imbalance": 12,
+    "misalignment": 12
+  },
+  "windows": 92,
+  "samples": 46000,
+  "sampling_hz": 500,
+  "axes": 3,
+  "unit": "g",
+  "features": 33,
+  "duplicate_windows": 0,
+  "exact_cross_split_duplicate_windows": 0,
+  "recording_bytes": 3401875
+}

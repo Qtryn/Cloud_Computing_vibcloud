@@ -1,0 +1,3 @@
+{"run": "delivery-10", "expected": 100, "influx": 100, "minio": 100, "observation_seconds": 0.29}
+{"run": "delivery-50", "expected": 500, "influx": 500, "minio": 500, "observation_seconds": 0.294}
+{"run": "delivery-100", "expected": 1000, "influx": 1000, "minio": 1000, "observation_seconds": 0.325}

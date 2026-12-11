@@ -1,0 +1,1 @@
+﻿Mosquitto verified 24 distinct replay messages from 2 logical devices at MQTT QoS 1.

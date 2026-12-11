@@ -1,5 +1,7 @@
 # Kịch bản demo 10–12 phút
 
+Chạy chế độ synthetic đã xác minh theo [lệnh demo](DEMO_COMMANDS.md). Ba mức tải Compose được ghi trong báo cáo bằng chứng. Khi trình bày trên lab, dùng kết quả Fixed/HPA/KEDA sau khi đã đo với cùng trace.
+
 Chạy các gate trước buổi demo. Chuẩn bị sẵn log thiết bị, Grafana, quyền cluster lab, biểu đồ từ ít nhất ba trial mỗi mode, và model đã duyệt. Kiểm tra [trạng thái](PROJECT_STATUS.md) để chỉ trình bày live những phần đã xác minh.
 
 | Thời gian | Hành động và bằng chứng |

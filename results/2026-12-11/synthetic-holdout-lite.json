@@ -1,0 +1,84 @@
+{
+  "dataset_kind": "synthetic",
+  "split": "holdout",
+  "windows": 24,
+  "sessions": 2,
+  "nominal_window_seconds": 1.0,
+  "models": {
+    "rms": {
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.888888888888889,
+      "tp": 12,
+      "tn": 9,
+      "fp": 3,
+      "fn": 0,
+      "accuracy": 0.875,
+      "threshold": 0.10602870583534241,
+      "positive_episodes": 1,
+      "detected_episodes": 1,
+      "nominal_detection_latency_seconds": [
+        3.0
+      ],
+      "false_alarm_episode_starts": 0,
+      "false_alarm_starts_per_nominal_normal_hour": 0.0
+    },
+    "pca": {
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.888888888888889,
+      "tp": 12,
+      "tn": 9,
+      "fp": 3,
+      "fn": 0,
+      "accuracy": 0.875,
+      "threshold": 0.9136009812355042,
+      "positive_episodes": 1,
+      "detected_episodes": 1,
+      "nominal_detection_latency_seconds": [
+        3.0
+      ],
+      "false_alarm_episode_starts": 0,
+      "false_alarm_starts_per_nominal_normal_hour": 0.0
+    },
+    "autoencoder_float32": {
+      "precision": 0.8571428571428571,
+      "recall": 1.0,
+      "f1": 0.923076923076923,
+      "tp": 12,
+      "tn": 10,
+      "fp": 2,
+      "fn": 0,
+      "accuracy": 0.9166666666666666,
+      "threshold": 1.7520203590393066,
+      "positive_episodes": 1,
+      "detected_episodes": 1,
+      "nominal_detection_latency_seconds": [
+        3.0
+      ],
+      "false_alarm_episode_starts": 0,
+      "false_alarm_starts_per_nominal_normal_hour": 0.0,
+      "size_bytes": 7712
+    },
+    "autoencoder_int8": {
+      "precision": 0.8571428571428571,
+      "recall": 1.0,
+      "f1": 0.923076923076923,
+      "tp": 12,
+      "tn": 10,
+      "fp": 2,
+      "fn": 0,
+      "accuracy": 0.9166666666666666,
+      "threshold": 1.7514833211898804,
+      "positive_episodes": 1,
+      "detected_episodes": 1,
+      "nominal_detection_latency_seconds": [
+        3.0
+      ],
+      "false_alarm_episode_starts": 0,
+      "false_alarm_starts_per_nominal_normal_hour": 0.0,
+      "size_bytes": 5880
+    }
+  },
+  "float32_int8_prediction_agreement": 1.0
+}

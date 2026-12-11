@@ -1,0 +1,12 @@
+Environment: Docker Desktop 4.101.0, Linux Engine 29.10.1, Compose 5.8.1.
+Project: vibcloud-fresh-20261211, profile raw, scale vib-sim=0.
+Commands: docker compose --profile raw config --quiet
+          docker compose --profile raw up -d --build --scale vib-sim=0 --wait --wait-timeout 240
+          docker compose --profile raw ps --all
+          python -m vibcloud.cli smoke
+
+The first trial failed because Kafka UID/GID 1000 could not write bootstrap.checkpoint.tmp on a fresh KRaft volume. The revised clean trial initialized the volume with kafka-volume-init and preserved the original trial volume. The initializer, bucket job and topic job exited 0. Kafka, Mosquitto, Redis, InfluxDB and alert passed their configured health checks.
+
+InfluxDB persisted event and heartbeat; MinIO persisted samples/smoke-65e4db33723f/0300b4bfe92049a2a2e6be74cca3f8fd.json
+Pipeline smoke passed, including dry-run alert for smoke-65e4db33723f.
+Grafana API health verified.

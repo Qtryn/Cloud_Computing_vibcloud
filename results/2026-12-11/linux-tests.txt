@@ -1,0 +1,4 @@
+Python 3.12.10, Ubuntu WSL
+python -m vibcloud.cli test -q -p no:cacheprovider
+...............................................                          [100%]
+47 passed in 3.48s

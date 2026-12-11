@@ -20,9 +20,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+  kafka-volume-init:
+    image: apache/kafka:3.9.1
+    user: '0:0'
+    entrypoint: ['/bin/sh','-ec']
+    command: ['chown 1000:1000 /var/lib/kafka/data']
+    volumes: ['kafka:/var/lib/kafka/data']
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
   kafka:
     image: apache/kafka:3.9.1
     restart: unless-stopped
+    depends_on: {kafka-volume-init: {condition: service_completed_successfully}}
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -36,9 +45,9 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
-      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_HEAP_OPTS: '-Xms512m -Xmx512m'
-    volumes: ['kafka:/tmp/kraft-combined-logs']
+    volumes: ['kafka:/var/lib/kafka/data']
     healthcheck:
       test: ['CMD-SHELL','/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1']
       interval: 10s

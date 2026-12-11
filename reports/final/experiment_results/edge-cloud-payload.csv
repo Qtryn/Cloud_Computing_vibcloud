@@ -1,0 +1,5 @@
+recording,mode,logical_devices,windows_per_device,messages,payload_bytes
+normal,raw,10,12,120,3890552
+normal,event,10,12,10,11511
+misalignment,raw,10,12,120,3841582
+misalignment,event,10,12,110,3274601

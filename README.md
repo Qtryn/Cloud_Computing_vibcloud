@@ -16,6 +16,10 @@ python -m vibcloud.cli demo offline
 
 The demo writes serialized synthetic message sizes to `results/local-offline/`. The simulator uses a shared PCA reconstruction model. TinyML training exports a separate dense autoencoder. See [architecture](docs/ARCHITECTURE.md), [experiments](docs/EXPERIMENTS.md), and [testing](docs/TESTING.md).
 
+For the Colab dataset inventory, reviewed-session validation and holdout evaluation commands, see [dataset audit](docs/DATASET_AUDIT.md) and [reproducibility](docs/REPRODUCIBILITY.md).
+
+The [synthetic demo](docs/DEMO_COMMANDS.md) and [academic report](reports/final/FINAL_REPORT.md) document the verified local deployment and its scope.
+
 ## Docker Compose (first cloud integration gate)
 
 Linux/WSL2 with Docker Compose v2. Use a trusted development machine only. Suggested 8 cores / 16 GB RAM; tune after actual resource measurement. `.env` contains secrets; do not commit it. Broker is anonymous and host ports bound to localhost for this isolated prototype. Never expose it to the public Internet.

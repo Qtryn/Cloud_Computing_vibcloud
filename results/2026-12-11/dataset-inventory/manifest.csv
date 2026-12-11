@@ -1,0 +1,3 @@
+path,bytes,sha256,kind
+results/2026-12-05/offline/offline_payload.csv,420,85cea1d222600af6de0537174e7a6aec66de15cccda218f5be4f03e51182cdef,unclassified_csv
+results/2026-12-05/ml-synthetic-manifest.json,2839,f524ea1c52607af0cd1d8dd6088f46da325e207610ee2b5861a34cbdec93d11d,inventory_only

@@ -1,0 +1,28 @@
+{
+  "files": [
+    {
+      "path": "results/2026-12-05/offline/offline_payload.csv",
+      "bytes": 420,
+      "sha256": "85cea1d222600af6de0537174e7a6aec66de15cccda218f5be4f03e51182cdef",
+      "columns": [
+        "scenario",
+        "mode",
+        "windows",
+        "events",
+        "messages",
+        "payload_bytes"
+      ],
+      "rows": 12,
+      "missing_cells": 0,
+      "malformed_rows": 0,
+      "kind": "unclassified_csv"
+    },
+    {
+      "path": "results/2026-12-05/ml-synthetic-manifest.json",
+      "bytes": 2839,
+      "sha256": "f524ea1c52607af0cd1d8dd6088f46da325e207610ee2b5861a34cbdec93d11d",
+      "kind": "inventory_only"
+    }
+  ],
+  "total_bytes": 3259
+}

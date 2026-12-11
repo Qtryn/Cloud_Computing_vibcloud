@@ -1,0 +1,7 @@
+Invalid MQTT payload observed byte-for-byte in Kafka vibration-dlq.
+Topic: vibration-raw	TopicId: KUw4e3bYR5Sh1qPzgdmDew	PartitionCount: 12	ReplicationFactor: 1	Configs:
+Topic: vibration-heartbeat	TopicId: qIKqY9bnTCKBq1p5wliOgw	PartitionCount: 12	ReplicationFactor: 1	Configs:
+Topic: vibration-dlq	TopicId: 0z_9z61DQ-u0tpxS414Lig	PartitionCount: 12	ReplicationFactor: 1	Configs:
+Topic: vibration-events	TopicId: Md8WQAlZT5eTidthXGyhig	PartitionCount: 12	ReplicationFactor: 1	Configs:
+InfluxDB persisted event and heartbeat; MinIO persisted samples/smoke-879c8ce71114/aa835975c84f438983a3dab64bac99a7.json
+Pipeline smoke passed, including dry-run alert for smoke-879c8ce71114.
