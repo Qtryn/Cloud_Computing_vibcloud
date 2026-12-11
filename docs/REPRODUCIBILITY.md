@@ -13,7 +13,15 @@ python -m vibcloud.cli demo offline
 
 The Colab dataset location is open. Once supplied, preserve the source files and replace `RECORDING.csv` with the actual path. The audit command creates a fresh `data/audit` directory. Use an independent reviewed index to validate and train. Activate the isolated ML environment for the TensorFlow commands.
 
-The retained delivery input uses `data/synthetic-demo/index.csv`, `data/synthetic-demo/dataset.npz` and `models/synthetic-demo/`. These directories remain Git-ignored. No retraining is required to repeat the saved evaluation.
+The handover tracks the synthetic model pair, model manifest, golden vectors and dataset metadata. Generate session files and a local evaluation bundle with the commands below. Raw captures and generated NPZ files stay Git-ignored. Use a separate TensorFlow environment, as described in the [ML guide](ML_PIPELINE.md).
+
+```sh
+python -m scripts.synthetic_dataset data/local-synthetic-demo
+python -m ml.prepare data/local-synthetic-demo/index.csv data/local-synthetic-demo/dataset.npz --allow-synthetic
+python -m ml.evaluate data/local-synthetic-demo/dataset.npz --candidate models/synthetic-demo
+```
+
+The generator preserves the signal seeds, labels and splits. Its sidecars carry fresh timestamps. The committed inventory records the original audit.
 
 ```sh
 python -m scripts.audit_dataset RECORDING.csv --output data/audit
