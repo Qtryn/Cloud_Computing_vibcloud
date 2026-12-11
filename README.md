@@ -14,6 +14,14 @@ python -m vibcloud.cli test -q
 python -m vibcloud.cli demo offline
 ```
 
+### Demo without hardware (simulated UI)
+
+```sh
+python -m vibcloud.cli demo ui        # opens http://127.0.0.1:8050/ (loopback only)
+```
+
+Needs only numpy, no Docker, broker or board. It runs the real signal → axis33-v1 features → PCA detector code for 1–100 virtual devices, with fault injection, edge vs raw bandwidth, and a modelled Kafka lag / fixed / HPA / KEDA autoscaling view. The pipeline and scaling numbers come from a model (compressed timers, 4 s pod cold start): they are simulated evidence, not measurements.
+
 The demo writes serialized synthetic message sizes to `results/local-offline/`. The simulator uses a shared PCA reconstruction model. TinyML training exports a separate dense autoencoder. See [architecture](docs/ARCHITECTURE.md), [experiments](docs/EXPERIMENTS.md), and [testing](docs/TESTING.md).
 
 ## Docker Compose (first cloud integration gate)

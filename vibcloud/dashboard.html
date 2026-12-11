@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibCloud — Simulated Demo</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #171d24; --panel2: #1e262f; --line: #2a343f; --text: #e6edf3; --muted: #8b98a5;
+    --ok: #3fb950; --warn: #d29922; --bad: #f85149; --acc: #58a6ff; --x: #58a6ff; --y: #3fb950; --z: #d2a8ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #3d2e00; color: #f2cc60; border: 1px solid #6b5300; font-weight: 600; }
+  .spacer { flex: 1; }
+  .muted { color: var(--muted); }
+  main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 400px; gap: 12px; padding: 12px; }
+  @media (max-width: 1250px) { main { grid-template-columns: 250px minmax(0, 1fr); } .right { grid-column: 1 / -1; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; display: flex; justify-content: space-between; }
+  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
+  label b { color: var(--text); font-weight: 600; float: right; }
+  input[type=range] { width: 100%; accent-color: var(--acc); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; border-right: 1px solid var(--line); border-radius: 0; margin: 0; }
+  .seg button:last-child { border-right: 0; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--acc); }
+  button.on { background: #1f3a5f; color: #cfe5ff; border-color: var(--acc); }
+  button.danger { border-color: #6e2b2b; }
+  .faults { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 5px; }
+  .dev { border-radius: 5px; padding: 5px 4px; text-align: center; cursor: pointer; border: 2px solid transparent; font-size: 10px; background: #12301b; color: #b7f0c2; position: relative; }
+  .dev .s { font-size: 9px; opacity: .8; }
+  .dev.warn { background: #3a2c07; color: #f2cc60; }
+  .dev.bad { background: #4b1418; color: #ffb3ad; animation: pulse 1s infinite; }
+  .dev.sel { border-color: var(--acc); }
+  .dev .f { position: absolute; top: -4px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); border: 1px solid var(--bg); }
+  @keyframes pulse { 50% { filter: brightness(1.35); } }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  canvas { width: 100%; display: block; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: var(--panel2); border-radius: 6px; padding: 8px; }
+  .stat .v { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .pipe { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+  .node { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 2px; text-align: center; font-size: 11px; flex: 1 1 0; min-width: 0; }
+  .node small { display: block; color: var(--muted); font-size: 10px; }
+  .arrow { color: var(--muted); font-size: 12px; position: relative; flex: 0 0 auto; }
+  .arrow.flow { color: var(--acc); }
+  .pods { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .pod { width: 26px; height: 26px; border-radius: 5px; background: #12301b; border: 1px solid #2c6b3b; display: grid; place-items: center; font-size: 10px; }
+  .pod.starting { background: #3a2c07; border-color: #6b5300; animation: pulse .8s infinite; }
+  .pod.slot { background: transparent; border: 1px dashed var(--line); }
+  .alerts { max-height: 260px; overflow: auto; }
+  .alert { display: flex; gap: 8px; padding: 7px 8px; border-radius: 6px; background: var(--panel2); margin-bottom: 6px; border-left: 3px solid var(--bad); }
+  .alert .t { font-size: 11px; color: var(--muted); }
+  .legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+  .kv div { background: var(--panel2); border-radius: 5px; padding: 5px 7px; font-size: 11px; color: var(--muted); }
+  .kv b { display: block; color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tag { padding: 1px 7px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+  .tag.ok { background: #12301b; color: #7ee28f; } .tag.bad { background: #4b1418; color: #ffb3ad; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VibCloud</h1>
+  <span class="badge">SIMULATED — no hardware, no cluster</span>
+  <span class="muted" id="tick">t = 0 s</span>
+  <span class="spacer"></span>
+  <span class="muted">Speed</span>
+  <div class="seg" id="speed"></div>
+  <button id="pause">Pause</button>
+  <button id="reset" class="danger">Reset</button>
+</header>
+
+<main>
+  <!-- LEFT: controls -->
+  <section>
+    <div class="card">
+      <h2>Fleet</h2>
+      <label>Devices <b id="devicesV"></b></label>
+      <input type="range" id="devices" min="1" max="100" step="1">
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button data-dev="10">10</button><button data-dev="50">50</button><button data-dev="100">100</button>
+      </div>
+      <label>Random fault probability / window <b id="probV"></b></label>
+      <input type="range" id="prob" min="0" max="0.05" step="0.001">
+      <label>Transmission mode</label>
+      <div class="seg" id="mode">
+        <button data-v="edge">Edge AI</button><button data-v="raw">Raw stream</button>
+      </div>
+      <div class="hint" id="modeHint"></div>
+    </div>
+
+    <div class="card">
+      <h2>Autoscaling</h2>
+      <div class="seg" id="scaling">
+        <button data-v="fixed">Fixed</button><button data-v="hpa">HPA</button><button data-v="keda">KEDA</button>
+      </div>
+      <div class="hint" id="scalingHint"></div>
+      <label>Processor capacity (msg/s per pod) <b id="capacityV"></b></label>
+      <input type="range" id="capacity" min="2" max="40" step="1">
+      <div id="fixedBox">
+        <label>Fixed replicas <b id="fixedV"></b></label>
+        <input type="range" id="fixed" min="1" max="12" step="1">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Fault injection</h2>
+      <div class="muted" style="margin-bottom:8px">Target: <b id="target" style="color:var(--text)"></b> <span class="muted">(click a device tile)</span></div>
+      <div class="faults" id="faults"></div>
+      <button id="clear" style="width:100%;margin-top:6px">Clear fault (back to normal)</button>
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <button id="storm" class="danger" style="flex:1">Fault storm (30%)</button>
+        <button id="calm" style="flex:1">Clear all</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CENTER: devices + detail -->
+  <section>
+    <div class="card">
+      <h2><span>Devices — MPU6050 virtual sensors (500 Hz × 3 axes, 1 s window)</span><span id="fleetSum"></span></h2>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="card">
+      <h2><span id="detailTitle">Device</span><span id="detailTag"></span></h2>
+      <div class="kv" id="kv"></div>
+      <div class="row">
+        <div>
+          <div class="legend" style="margin-bottom:4px"><span><i style="background:var(--x)"></i>X</span><span><i style="background:var(--y)"></i>Y</span><span><i style="background:var(--z)"></i>Z</span><span>acceleration (g), last 1 s window</span></div>
+          <canvas id="wave" height="190"></canvas>
+        </div>
+        <div>
+          <div class="legend" style="margin-bottom:4px"><span>FFT band power (log) — axis33-v1 features</span></div>
+          <canvas id="bands" height="190"></canvas>
+        </div>
+      </div>
+      <div class="legend" style="margin:10px 0 4px"><span><i style="background:var(--acc)"></i>PCA reconstruction score (log)</span><span><i style="background:var(--bad)"></i>threshold (p99 calibration)</span><span>anomaly = 3 consecutive windows above threshold</span></div>
+      <canvas id="score" height="120"></canvas>
+    </div>
+  </section>
+
+  <!-- RIGHT: pipeline -->
+  <section class="right">
+    <div class="card">
+      <h2>Cloud pipeline</h2>
+      <div class="pipe">
+        <div class="node">Devices<small id="pDev"></small></div><span class="arrow" id="a1">➜</span>
+        <div class="node">MQTT<small>QoS 1</small></div><span class="arrow" id="a2">➜</span>
+        <div class="node">Bridge</div><span class="arrow" id="a3">➜</span>
+        <div class="node">Kafka<small id="pLag"></small></div><span class="arrow" id="a4">➜</span>
+        <div class="node">Processor<small id="pPods"></small></div><span class="arrow" id="a5">➜</span>
+        <div class="node">Influx<br>MinIO<br>Alert</div>
+      </div>
+      <div class="pods" id="pods"></div>
+      <div class="hint" id="scaleInfo"></div>
+    </div>
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><div class="v" id="sIn">0</div><div class="k">msg/s in</div></div>
+        <div class="stat"><div class="v" id="sOut">0</div><div class="k">msg/s processed</div></div>
+        <div class="stat"><div class="v" id="sLag">0</div><div class="k">consumer lag</div></div>
+        <div class="stat"><div class="v" id="sBw">0</div><div class="k">uplink bandwidth</div></div>
+        <div class="stat"><div class="v" id="sSave">0</div><div class="k">saved vs raw</div></div>
+        <div class="stat"><div class="v" id="sWait">0</div><div class="k">queue wait</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span>Lag &amp; replicas</span><span class="legend"><span><i style="background:var(--warn)"></i>lag</span><span><i style="background:var(--ok)"></i>ready pods</span><span><i style="background:var(--muted)"></i>total pods</span></span></h2>
+      <canvas id="lagChart" height="140"></canvas>
+    </div>
+    <div class="card">
+      <h2><span>Uplink bandwidth</span><span class="legend"><span><i style="background:var(--acc)"></i>actual</span><span><i style="background:var(--z)"></i>if raw streaming</span></span></h2>
+      <canvas id="bwChart" height="110"></canvas>
+    </div>
+    <div class="card">
+      <h2><span>Alerts (Telegram dry-run)</span><span id="alertCount"></span></h2>
+      <div class="alerts" id="alerts"><div class="muted">No alerts yet. Inject a fault on a device.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let S = null, sending = false;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { x: css('--x'), y: css('--y'), z: css('--z'), ok: css('--ok'), warn: css('--warn'), bad: css('--bad'), acc: css('--acc'), muted: css('--muted'), line: css('--line') };
+
+async function control(body) {
+  await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  poll();
+}
+
+const fmtBytes = b => b >= 1e6 ? (b / 1e6).toFixed(2) + ' MB/s' : b >= 1e3 ? (b / 1e3).toFixed(1) + ' kB/s' : Math.round(b) + ' B/s';
+const fmtScore = (s, th) => { const r = s / th; return (r < 10 ? r.toFixed(2) : r < 1000 ? r.toFixed(0) : r.toExponential(0).replace('+', '')) + '×'; };
+const last = a => a.length ? a[a.length - 1] : 0;
+
+// ---------- static controls ----------
+[1, 2, 5].forEach(v => { const b = document.createElement('button'); b.textContent = v + '×'; b.dataset.v = v; b.onclick = () => control({ speed: v }); $('speed').append(b); });
+document.querySelectorAll('[data-dev]').forEach(b => b.onclick = () => control({ devices: +b.dataset.dev }));
+$('mode').querySelectorAll('button').forEach(b => b.onclick = () => control({ mode: b.dataset.v }));
+$('scaling').querySelectorAll('button').forEach(b => b.onclick = () => control({ scaling: b.dataset.v }));
+['devices', 'prob', 'capacity', 'fixed'].forEach(id => {
+  $(id).oninput = () => { $(id + 'V').textContent = $(id).value; };
+  $(id).onchange = () => control({ [id]: +$(id).value });
+});
+$('pause').onclick = () => control({ paused: !S.cfg.paused });
+$('reset').onclick = () => control({ reset: true });
+$('clear').onclick = () => control({ inject: { device: S.cfg.selected, fault: '' } });
+$('storm').onclick = () => control({ storm: true });
+$('calm').onclick = () => control({ storm: false });
+
+const HINTS = {
+  edge: 'Device runs feature extraction + detector locally; sends only anomaly events and a heartbeat every 30 s.',
+  raw: 'Device streams every raw 500×3 window; detection happens in the cloud processor.',
+  fixed: 'Constant replica count. Backlog grows when input exceeds capacity.',
+  hpa: 'CPU target 70%, evaluated every 5 s. Blind to Kafka backlog; CPU saturates at 100% so it grows by ≤1.43× per step.',
+  keda: 'Kafka lag scaler: replicas = ⌈lag / lagThreshold⌉ every 3 s, scales to zero after an idle cooldown.',
+};
+
+function setActive(container, v) { $(container).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v == v)); }
+
+// ---------- canvas helpers ----------
+function prep(cv) {
+  const r = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.height_css || (cv.height_css = cv.height);
+  if (cv.width !== w * r) { cv.width = w * r; cv.height = h * r; cv.style.height = h + 'px'; }
+  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  g.font = '10px system-ui'; return [g, w, h];
+}
+function axes(g, w, h, pad, lo, hi, fmt) {
+  g.strokeStyle = C.line; g.fillStyle = C.muted; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (h - pad.t - pad.b) * i / 4, v = hi - (hi - lo) * i / 4;
+    g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke();
+    g.fillText(fmt(v), 2, y + 3);
+  }
+}
+function line(g, data, w, h, pad, lo, hi, color, n, width = 1.5, fill = false) {
+  if (!data.length) return;
+  const X = i => pad.l + (w - pad.l - pad.r) * i / Math.max(1, (n || data.length) - 1);
+  const Y = v => pad.t + (h - pad.t - pad.b) * (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1));
+  g.beginPath(); data.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)));
+  if (fill) { g.lineTo(X(data.length - 1), Y(lo)); g.lineTo(X(0), Y(lo)); g.closePath(); g.fillStyle = color + '33'; g.fill(); }
+  else { g.strokeStyle = color; g.lineWidth = width; g.stroke(); }
+}
+
+function drawWave(d) {
+  const [g, w, h] = prep($('wave')); const pad = { l: 34, r: 4, t: 6, b: 6 };
+  const m = Math.max(0.3, ...d.wave.flat().map(Math.abs)); axes(g, w, h, pad, -m, m, v => v.toFixed(2));
+  [C.x, C.y, C.z].forEach((c, i) => line(g, d.wave[i], w, h, pad, -m, m, c, 0, 1.1));
+}
+function drawBands(d) {
+  const [g, w, h] = prep($('bands')); const pad = { l: 34, r: 4, t: 6, b: 18 };
+  const edges = [0, 10, 25, 50, 75, 100, 150, 200, 251];
+  const L = v => Math.log10(Math.max(v, 1e-7)); const lo = -7, hi = Math.max(-1, Math.ceil(Math.max(...d.bands.flat().map(L))));
+  axes(g, w, h, pad, lo, hi, v => '1e' + Math.round(v));
+  const bw = (w - pad.l - pad.r) / 8;
+  for (let b = 0; b < 8; b++) {
+    [C.x, C.y, C.z].forEach((c, a) => {
+      const v = L(d.bands[a][b]), y = pad.t + (h - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+      g.fillStyle = c; g.fillRect(pad.l + b * bw + 3 + a * (bw - 6) / 3, y, (bw - 6) / 3 - 1, h - pad.b - y);
+    });
+    g.fillStyle = C.muted; g.fillText(`${edges[b]}-${edges[b + 1]}`, pad.l + b * bw + 2, h - 5);
+  }
+}
+function drawScore(d, th) {
+  const [g, w, h] = prep($('score')); const pad = { l: 34, r: 4, t: 6, b: 6 };
+  const L = v => Math.log10(Math.max(v, 1e-3)); const vals = d.scores.map(L);
+  const lo = Math.min(L(th) - 1, ...vals), hi = Math.max(L(th) + 1, ...vals);
+  axes(g, w, h, pad, lo, hi, v => '1e' + v.toFixed(0));
+  line(g, vals, w, h, pad, lo, hi, C.acc, 60, 1.5, true); line(g, vals, w, h, pad, lo, hi, C.acc, 60);
+  const y = pad.t + (h - pad.t - pad.b) * (1 - (L(th) - lo) / (hi - lo));
+  g.setLineDash([4, 3]); g.strokeStyle = C.bad; g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke(); g.setLineDash([]);
+}
+function drawLag(s) {
+  const [g, w, h] = prep($('lagChart')); const pad = { l: 34, r: 26, t: 6, b: 6 };
+  const hi = Math.max(10, ...s.lag) * 1.1; axes(g, w, h, pad, 0, hi, v => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v.toFixed(0));
+  line(g, s.lag, w, h, pad, 0, hi, C.warn, 120, 1.5, true); line(g, s.lag, w, h, pad, 0, hi, C.warn, 120);
+  const ph = S.partitions; line(g, s.pods, w, h, pad, 0, ph, C.muted, 120, 1); line(g, s.ready, w, h, pad, 0, ph, C.ok, 120, 2);
+  g.fillStyle = C.ok; for (let i = 0; i <= ph; i += 4) g.fillText(i, w - pad.r + 6, pad.t + (h - pad.t - pad.b) * (1 - i / ph) + 3);
+}
+function drawBw(s) {
+  const [g, w, h] = prep($('bwChart')); const pad = { l: 44, r: 4, t: 6, b: 6 };
+  const hi = Math.max(1000, ...s.raw_bytes, ...s.bytes) * 1.1; axes(g, w, h, pad, 0, hi, v => fmtBytes(v).replace('/s', ''));
+  line(g, s.raw_bytes, w, h, pad, 0, hi, C.z, 120, 1.2);
+  line(g, s.bytes, w, h, pad, 0, hi, C.acc, 120, 1.5, true); line(g, s.bytes, w, h, pad, 0, hi, C.acc, 120);
+}
+
+// ---------- render ----------
+let builtFaults = false;
+function render() {
+  const c = S.cfg, th = S.threshold, sr = S.series;
+  $('tick').textContent = `t = ${S.tick} s`;
+  setActive('speed', c.speed); setActive('mode', c.mode); setActive('scaling', c.scaling);
+  $('pause').textContent = c.paused ? 'Resume' : 'Pause'; $('pause').classList.toggle('on', c.paused);
+  for (const id of ['devices', 'prob', 'capacity', 'fixed']) if (document.activeElement !== $(id)) { $(id).value = c[id]; $(id + 'V').textContent = c[id]; }
+  $('modeHint').textContent = HINTS[c.mode]; $('scalingHint').textContent = HINTS[c.scaling];
+  $('fixedBox').style.display = c.scaling === 'fixed' ? '' : 'none';
+  $('target').textContent = c.selected;
+
+  if (!builtFaults) {
+    S.faults.forEach(f => { const b = document.createElement('button'); b.textContent = f; b.className = 'danger'; b.onclick = () => control({ inject: { device: S.cfg.selected, fault: f } }); $('faults').append(b); });
+    builtFaults = true;
+  }
+
+  // devices grid
+  const grid = $('grid');
+  while (grid.children.length < S.devices.length) { const el = document.createElement('div'); el.className = 'dev'; el.onclick = () => control({ selected: el.dataset.id }); grid.append(el); }
+  while (grid.children.length > S.devices.length) grid.lastChild.remove();
+  let nBad = 0;
+  S.devices.forEach((d, i) => {
+    const el = grid.children[i], r = d.score / th; el.dataset.id = d.id;
+    el.className = 'dev' + (d.anomaly ? ' bad' : r > 1 ? ' warn' : '') + (d.id === c.selected ? ' sel' : '');
+    el.innerHTML = `${d.id.slice(4)}<div class="s">${fmtScore(d.score, th)}</div>${d.forced ? '<span class="f" title="forced fault"></span>' : ''}`;
+    el.title = `${d.id}\nscenario (ground truth): ${d.fault}\nscore/threshold: ${r.toFixed(2)}`;
+    nBad += d.anomaly;
+  });
+  $('fleetSum').innerHTML = `<span class="tag ${nBad ? 'bad' : 'ok'}">${nBad} anomalous / ${S.devices.length}</span>`;
+
+  // detail
+  const d = S.detail;
+  if (d) {
+    $('detailTitle').textContent = `Device ${d.id}`;
+    $('detailTag').innerHTML = `<span class="tag ${d.anomaly ? 'bad' : 'ok'}">${d.anomaly ? 'ANOMALY' : 'NORMAL'}</span>`;
+    const avg = a => (a.reduce((x, y) => x + y, 0) / a.length);
+    $('kv').innerHTML = [
+      ['Scenario (sim truth)', d.fault + (d.forced ? ' (forced)' : '')], ['Score / threshold', fmtScore(d.score, th)],
+      ['RMS x/y/z (g)', d.rms.map(v => v.toFixed(3)).join(' / ')], ['Crest factor (avg)', avg(d.crest).toFixed(2)],
+    ].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+    drawWave(d); drawBands(d); drawScore(d, th);
+  }
+
+  // pipeline
+  const inR = last(sr.in_rate), outR = last(sr.out_rate), flow = inR > 0;
+  ['a1', 'a2', 'a3', 'a4'].forEach(a => $(a).classList.toggle('flow', flow)); $('a5').classList.toggle('flow', outR > 0);
+  $('pDev').textContent = S.devices.length; $('pLag').textContent = 'lag ' + S.lag;
+  const ready = S.pods.filter(p => p === 0).length; $('pPods').textContent = `${ready}/${S.pods.length} pods`;
+  $('pods').innerHTML = Array.from({ length: S.partitions }, (_, i) => i < S.pods.length
+    ? `<div class="pod ${S.pods[i] ? 'starting' : ''}" title="${S.pods[i] ? 'starting (cold start)' : 'ready'}">${S.pods[i] ? '…' : 'P' + (i + 1)}</div>`
+    : `<div class="pod slot" title="unused partition"></div>`).join('');
+  $('scaleInfo').textContent = `${c.scaling.toUpperCase()} · desired ${S.last.desired ?? '-'} · utilization ${Math.round((S.last.util || 0) * 100)}% · ${S.partitions} Kafka partitions = max consumers · pod cold start ≈ 4 s`;
+  $('sIn').textContent = inR; $('sOut').textContent = outR; $('sLag').textContent = S.lag;
+  $('sLag').style.color = S.lag > 100 ? C.bad : S.lag > 0 ? C.warn : '';
+  $('sBw').textContent = fmtBytes(last(sr.bytes));
+  const raw = last(sr.raw_bytes), used = last(sr.bytes); $('sSave').textContent = raw ? Math.max(0, Math.round(100 * (1 - used / raw))) + '%' : '—';
+  $('sWait').textContent = last(sr.wait).toFixed(1) + ' s';
+  drawLag(sr); drawBw(sr);
+
+  // alerts
+  $('alertCount').textContent = S.totals.alerts ? S.totals.alerts + ' events' : '';
+  if (S.alerts.length) $('alerts').innerHTML = S.alerts.map(a => `
+    <div class="alert"><div>🚨</div><div><b>${a.device}</b> anomaly ${a.count > 1 ? `<span class="muted">×${a.count}</span>` : ''}<br>
+    <span class="t">${a.time} · score ${fmtScore(a.score, th)} thr · scenario: ${a.scenario} · queue wait ${a.wait} s</span></div></div>`).join('');
+  else $('alerts').innerHTML = '<div class="muted">No alerts yet. Inject a fault on a device.</div>';
+}
+
+async function poll() {
+  if (sending) return; sending = true;
+  try { S = await (await fetch('/api/state')).json(); render(); } catch (e) { console.warn(e); }
+  finally { sending = false; }
+}
+setInterval(poll, 500); poll();
+window.addEventListener('resize', () => S && render());
+</script>
+</body>
+</html>

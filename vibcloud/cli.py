@@ -16,8 +16,10 @@ def main(argv=None):
     commands.add_parser("doctor", help="check core and optional dependencies")
     commands.add_parser("test", help="run pytest (additional arguments are forwarded)", add_help=False)
     demo = commands.add_parser("demo", help="run a development demonstration")
-    demo.add_argument("mode", choices=["offline"])
+    demo.add_argument("mode", choices=["offline", "ui"], help="offline: payload report; ui: simulated web dashboard")
     demo.add_argument("--output", type=Path, help="override the offline evidence directory")
+    demo.add_argument("--port", type=int, default=8050, help="dashboard port on 127.0.0.1 (ui mode)")
+    demo.add_argument("--no-browser", action="store_true", help="do not open a browser (ui mode)")
     up = commands.add_parser("up", help="build and start the Compose stack")
     up.add_argument("--raw", action="store_true", help="include the raw-mode worker")
     commands.add_parser("down", help="stop Compose and keep its persistent volumes")
@@ -43,6 +45,10 @@ def main(argv=None):
             return doctor()
         case "test":
             command = [sys.executable, "-m", "pytest", *forwarded]
+        case "demo" if args.mode == "ui":
+            from vibcloud.dashboard import serve
+
+            return serve(args.port, not args.no_browser)
         case "demo":
             from scripts.offline_demo import run as offline_demo
 
